@@ -84,3 +84,23 @@ test('missed report deadline voids only the pending event and then delivers', as
   await worker.tick();
   assert.deepEqual(sent, ['void', 'deliver']);
 });
+
+test('a resolved pool is not read again', async () => {
+  const calls: string[] = [];
+  const routes = [0, 1].map(eventIndex => ({ id: `event-${eventIndex}`, pool, resolver, relay,
+    eventIndex, publication: { events: [{ observationEndsAt: 100 }, { observationEndsAt: 100 }], reportPeriod: 1000 } }));
+  const worker = oracleRelayWorker({ routes, privateKey: key, rpcUrl: 'https://example.org',
+    command: async () => 'OK', evidence: { putRelay: async () => { throw Error('unused'); } },
+    source: { getChainId: async () => { calls.push('source'); return 11155111; } },
+    market: { getChainId: async () => { calls.push('chain'); return 10143; },
+      getBlock: async () => { calls.push('block'); return { timestamp: 200n }; },
+      readContract: async ({ functionName }: any) => { calls.push(functionName);
+        return functionName === 'caseState' ? { phase: 1 } : functionName === 'resolved' ? true : 2; } },
+    walletClient: { sendTransaction: async () => { throw Error('unused'); } } });
+  await worker.tick();
+  assert.ok(calls.includes('resolved'));
+  calls.length = 0;
+  await worker.tick();
+  assert.deepEqual(calls, []);
+  assert.equal(worker.status().lastError, null);
+});

@@ -53,3 +53,25 @@ test('a wrong resolver or linked case cannot be reported', async () => {
     : market.readContract({ functionName }) };
   await assert.rejects(() => hybridDisputeSnapshot(route, wrong, source), /differs from deployed contracts/);
 });
+
+test('a final mechanical question is not read again', async () => {
+  const { generatePrivateKey, privateKeyToAccount } = await import('viem/accounts');
+  const { hybridArbitrationWorker } = await import('../server/hybrid-arbitration-worker.mjs');
+  const managerKey = generatePrivateKey(), relayKey = generatePrivateKey();
+  const bound = { ...route, manager: privateKeyToAccount(managerKey).address, relay: privateKeyToAccount(relayKey).address };
+  const [market, source] = clients(null, { ...state, phase: 3 });
+  const calls: string[] = [];
+  const count = (client: any) => ({ getChainId: () => { calls.push('chain'); return client.getChainId(); },
+    readContract: (input: any) => { calls.push(input.functionName); return input.functionName === 'relay' ? bound.relay
+      : client.readContract(input); } });
+  const worker = hybridArbitrationWorker({ routes: [bound], market: count(market), source: count(source),
+    command: async () => null, evidence: { putHybridCase: async () => null, putHybridRuling: async () => null },
+    marketRpcUrl: 'https://market.example', sourceRpcUrl: 'https://source.example',
+    managerPrivateKey: managerKey, relayPrivateKey: relayKey });
+  await worker.tick();
+  assert.ok(calls.includes('caseState'));
+  assert.equal(worker.status().lastError, null);
+  calls.length = 0;
+  await worker.tick();
+  assert.deepEqual(calls, []);
+});

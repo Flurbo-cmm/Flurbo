@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalog, at, pool, resolver } from './hybrid-catalog-fixture.ts';
+import { catalog, at, pool, realityCatalog, resolver } from './hybrid-catalog-fixture.ts';
 import { hybridMarketRpc, hybridPoolIndexes, hybridPortfolioService, MULTICALL3 } from '../server/hybrid-portfolio.mjs';
 import { hybridNoticePools } from '../server/hybrid-notices.mjs';
 
@@ -182,4 +182,90 @@ test('hybrid notices reuse the shared history index', async () => {
   const pools = hybridNoticePools({ pools: catalog().pools, market, source: {}, command: async () => null, indexes });
   assert.equal(await pools[0].service.index.refresh(), value);
   assert.equal(state.blocks.length, 0);
+});
+
+function noticeClients(record: any, { delivered = false } = {}) {
+  const calls: string[] = [];
+  const prepared = record.prepared, events: any[] = prepared.draft.events;
+  const market: any = {
+    getChainId: async () => { calls.push('market:getChainId'); return 10143; },
+    getBlock: async () => { calls.push('market:getBlock'); return { hash: `0x${'9'.repeat(64)}`, number: 200n, timestamp: BigInt(at + 3700) }; },
+    readContract: async ({ address, functionName, args = [] }: any) => {
+      calls.push(`market:${functionName}`);
+      const isPool = address.toLowerCase() === record.pool.toLowerCase();
+      return ({ protocolVersion: isPool ? 3 : 4, rulesHash: record.rulesHash, draftHash: prepared.draftHash,
+        pool: record.pool, proposer: prepared.proposer, relay: prepared.relay, bond: 1000000n,
+        eventCount: events.length, resolver: record.resolver, settlementRulesHash: record.rulesHash, funded: true,
+        resolved: delivered, delivered, collateral: '0xa9012a055bd4e0edff8ce09f960291c09d5322dc', routes: 1,
+        eventHashes: prepared.eventHashes[Number(args[0])], observationEnds: BigInt(events[Number(args[0])]?.observationEndsAt ?? 0),
+        caseState: { phase: delivered ? 3n : 0n, result: delivered ? 2n : 0n, proposal: 0n, challengeUntil: 0n } } as any)[functionName];
+    } };
+  const source: any = {
+    getChainId: async () => { calls.push('source:getChainId'); return 11155111; },
+    getBlock: async () => { calls.push('source:getBlock'); return { timestamp: BigInt(at + 3700), number: 50n, hash: `0x${'8'.repeat(64)}` }; },
+    readContract: async ({ functionName, args = [] }: any) => {
+      calls.push(`source:${functionName}`);
+      const item = events.find(event => event.source.questionId === args[0] || BigInt(event.source.questionId) === args[0])?.source ?? events[0].source;
+      return ({ getContentHash: item.contentHash, getArbitrator: item.arbitrator, getOpeningTS: BigInt(at + 3600),
+        getTimeout: 3600n, getMinBond: 100000000000000n, getBond: delivered ? 100000000000000n : 0n,
+        getFinalizeTS: delivered ? BigInt(at + 7200) : 0n, getBestAnswer: `0x${'0'.repeat(63)}1`,
+        getHistoryHash: `0x${'0'.repeat(64)}`, isPendingArbitration: false, isFinalized: delivered,
+        getDisputeFee: 10n ** 16n, realitio: item.reality, arbitrationRequests: [0n, `0x${'0'.repeat(40)}`, 0n, 0n] } as any)[functionName];
+    } };
+  return { market, source, calls };
+}
+
+test('notices read a delivered pool once', async () => {
+  const record = realityCatalog().pools[0];
+  const { market, source, calls } = noticeClients(record, { delivered: true });
+  const [notice] = hybridNoticePools({ pools: [record], market, source, command: async () => null, indexes: new Map(),
+    now: () => at + 9000 });
+  const first = await notice.service.status();
+  assert.equal(first.delivered, true);
+  assert.ok(calls.some(call => call.startsWith('source:')));
+  calls.length = 0;
+  assert.deepEqual(await notice.service.status(), first);
+  assert.deepEqual(calls, []);
+});
+
+test('notices skip Reality reads before a question opens', async () => {
+  const record = realityCatalog().pools[0];
+  const { market, source, calls } = noticeClients(record);
+  let clock = at + 3600 - 1;
+  const [notice] = hybridNoticePools({ pools: [record], market, source, command: async () => null, indexes: new Map(),
+    now: () => clock });
+  const early = await notice.service.status();
+  assert.equal(calls.some(call => call.startsWith('source:')), false);
+  assert.deepEqual(early.cases, [0, 1].map(() => ({ phase: 0, proposal: 0, challengeUntil: 0, court: null })));
+  clock = at + 3600;
+  const opened = await notice.service.status();
+  assert.ok(calls.some(call => call.startsWith('source:')));
+  assert.deepEqual(opened.cases, early.cases);
+});
+
+test('a closed pool refreshes its notice index at most once an hour', async () => {
+  const record = realityCatalog().pools[0];
+  let refreshes = 0, complete = true, clock = record.prepared.draft.closesAt + 600;
+  const indexes: any = new Map([[record.pool.toLowerCase(), { history: { refresh: async () => {
+    refreshes++; return { complete, logs: [] }; } } }]]);
+  const [notice] = hybridNoticePools({ pools: [record], market: {}, source: {}, command: async () => null, indexes,
+    now: () => clock });
+  await notice.service.index.refresh();
+  await notice.service.index.refresh();
+  assert.equal(refreshes, 1);
+  clock += 3600;
+  await notice.service.index.refresh();
+  assert.equal(refreshes, 2);
+  complete = false;
+  clock += 3600;
+  await notice.service.index.refresh();
+  await notice.service.index.refresh();
+  assert.equal(refreshes, 4);
+  clock = record.prepared.draft.closesAt - 7200;
+  complete = true;
+  const [open] = hybridNoticePools({ pools: [record], market: {}, source: {}, command: async () => null, indexes,
+    now: () => clock });
+  await open.service.index.refresh();
+  await open.service.index.refresh();
+  assert.equal(refreshes, 6);
 });

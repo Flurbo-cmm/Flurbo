@@ -288,7 +288,7 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
   answererPrivateKey = null, answererWallet = null, sourceRpcUrl = null, minWithdrawWei = 100_000_000_000_000n,
   minSweepAtoms = 1_000_000n,
   now = () => Math.floor(Date.now() / 1000),
-  intervalMs = 120_000 }) {
+  intervalMs = 120_000, restSeconds = 3600 }) {
   hybridSettlementCatalog({ schema: 'flurbo.hybrid-catalog.v1', pools });
   if (!pools.length || !market || !source || typeof command !== 'function' || !archive?.put
     || !archive?.get || !captureStore?.put || !captureStore?.list || !captureStore?.recordAttempt
@@ -321,7 +321,12 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
     transport: http(marketRpcUrl, { timeout: 20_000 }) });
   const relayClient = relayWallet || createWalletClient({ account: relay, chain: monad,
     transport: http(marketRpcUrl, { timeout: 20_000 }) });
-  let timer = null, running = false, cycles = 0, lastError = null, lastFinishedAt = null;
+  let timer = null, running = false, cycles = 0, lastError = null, lastFinishedAt = null, lastWithdrawAt = null;
+  // Nothing settles before a question ends or the pool closes. A delivered pool only waits for a possible sweep,
+  // so it is looked at once an hour.
+  const quietUntil = new Map();
+  const startsAt = record => Math.min(record.prepared.draft.closesAt,
+    ...record.prepared.draft.events.map(event => event.observationEndsAt)) - 300;
 
   const gasError = account => Error(same(account.address, relay.address)
     ? 'Hybrid relay wallet needs MON for gas' : 'Hybrid proposer wallet needs MON for gas');
@@ -566,11 +571,14 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
     running = true; cycles++;
     try {
       for (const record of pools) {
+        const t = now();
+        if (t < startsAt(record) || (quietUntil.get(record.id) ?? 0) > t) continue;
         const failures = new Map();
         const fail = (event, stage, error) => failures.set(event === null ? 'pool' : String(event),
           { event, stage, ...publicHybridError(error, stage) });
+        let snapshot = null;
         try {
-          const snapshot = await readHybridSnapshot(record, market);
+          snapshot = await readHybridSnapshot(record, market);
           if (!snapshot.delivered && !snapshot.resolved) {
             await collect(record, snapshot, fail);
             let monadSent = false;
@@ -598,10 +606,12 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
           }
         } catch (error) { fail(null, 'snapshot', error); }
         remember(record.id, failures);
+        if (snapshot?.delivered && snapshot.resolved && !failures.size
+          && ['idle', 'confirmed', undefined].includes(sweeps.get(record.id))) quietUntil.set(record.id, t + restSeconds);
       }
-      if (answerer) {
+      if (answerer && (lastWithdrawAt === null || now() - lastWithdrawAt >= restSeconds)) {
         const failures = new Map();
-        try { await withdrawRealityCredit(); }
+        try { await withdrawRealityCredit(); lastWithdrawAt = now(); }
         catch (error) { failures.set('pool', { event: null, stage: 'withdraw', ...publicHybridError(error, 'withdraw') }); }
         remember('answerer', failures);
       }

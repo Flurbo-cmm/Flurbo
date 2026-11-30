@@ -106,6 +106,9 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
   let timer = null, running = false, cycles = 0, lastResult = null, lastError = null, lastFinishedAt = null, sentTotal = 0;
   const waiting = new Map();
   const sentKey = id => `${PREFIX}sent:${id}`;
+  // A delivered pool cannot raise a new alert once its own are recorded, and none can fire before a question opens.
+  const finished = new Set();
+  const opensAt = record => Math.min(...record.prepared.draft.events.map(event => event.observationEndsAt)) - 300;
 
   async function operational(t) {
     const alerts = [];
@@ -129,9 +132,10 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
     if (running) return 'running';
     running = true; cycles++;
     try {
-      const t = now(), fresh = [];
+      const t = now(), fresh = [], delivered = [];
       let baselined = 0;
       for (const record of pools) {
+        if (finished.has(record.id) || t < opensAt(record)) continue;
         const state = await readPool(record);
         waiting.set(record.id, humanQuestionsWaiting(record, state));
         const alerts = hybridAlertsFor(record, state, origin);
@@ -140,14 +144,17 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
           for (const alert of alerts) await command('SET', sentKey(alert.id), String(t), 'NX', 'EX', TTL);
           await command('SET', baseline, String(t), 'NX');
           baselined++;
+          if (state.delivered) finished.add(record.id);
           continue;
         }
         fresh.push(...alerts);
+        if (state.delivered) delivered.push(record.id);
       }
       fresh.push(...await operational(t));
       const unsent = [];
       for (const alert of fresh) if (await command('GET', sentKey(alert.id)) === null) unsent.push(alert);
       if (!unsent.length) {
+        for (const id of delivered) finished.add(id);
         lastError = null;
         return lastResult = baselined ? `baseline ${baselined} pool${baselined === 1 ? '' : 's'}` : 'idle';
       }
@@ -158,6 +165,7 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
       try { await deliver({ key, body: { from, to, subject, text } }); }
       catch { lastError = 'Hybrid alert email not acknowledged; retained'; return lastResult = 'send failed; retained'; }
       for (const alert of unsent) await command('SET', sentKey(alert.id), String(t), 'NX', 'EX', TTL);
+      for (const id of delivered) finished.add(id);
       sentTotal++; lastError = null;
       return lastResult = 'sent 1';
     } catch {
