@@ -19,6 +19,8 @@ export function oracleRelayWorker({ routes, source, market, command, evidence, r
     transport: http(rpcUrl, { timeout: 20_000 }) });
   let timer = null, running = false, cycles = 0, lastFinishedAt = null;
   let lastError = null;
+  // A resolved pool never changes again, so its routes are not read after that.
+  const resolvedPools = new Set();
   async function send(pool, step, contract, data) {
     const lock = lockKey(pool, step);
     if (await command('SET', lock, 'preparing', 'EX', 300, 'NX') !== 'OK') return false;
@@ -42,11 +44,13 @@ export function oracleRelayWorker({ routes, source, market, command, evidence, r
     cycles++;
     lastError = null;
     try {
+      const due = routes.filter(route => !resolvedPools.has(route.pool.toLowerCase()));
+      if (!due.length) return;
       if (await market.getChainId() !== 10143 || await source.getChainId() !== 11155111)
         throw Error('Oracle relay RPC chain mismatch');
       const now = Number((await market.getBlock()).timestamp);
       const pools = new Map();
-      for (const route of routes) {
+      for (const route of due) {
         const key = route.pool.toLowerCase();
         if (!pools.has(key)) pools.set(key, route);
         try {
@@ -76,7 +80,7 @@ export function oracleRelayWorker({ routes, source, market, command, evidence, r
       for (const route of pools.values()) {
         const resolved = await market.readContract({ address: getAddress(route.pool), abi: parseAbi([
           'function resolved() view returns (bool)']), functionName: 'resolved' });
-        if (resolved) continue;
+        if (resolved) { resolvedPools.add(route.pool.toLowerCase()); continue; }
         const count = await market.readContract({ address: getAddress(route.resolver),
           abi: wideResolverAbi, functionName: 'eventCount' });
         let ready = true;

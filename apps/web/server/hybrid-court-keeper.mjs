@@ -46,7 +46,8 @@ export function courtAction({ now, court, phase, voteWaitSeconds }) {
 
 export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, privateKey,
   maxDisputeFeeWei = 20_000_000_000_000_000n, voteWaitSeconds = 86_400, keeperWallet = null,
-  intervalMs = 60_000, juror = null, proxyCodeHash = KLEROS_PROXY_CODE_HASH, minWithdrawWei = 100_000_000_000_000n }) {
+  intervalMs = 60_000, juror = null, proxyCodeHash = KLEROS_PROXY_CODE_HASH, minWithdrawWei = 100_000_000_000_000n,
+  now = () => Math.floor(Date.now() / 1000), withdrawEverySeconds = 3600 }) {
   if (!Array.isArray(pools) || !pools.length || !source || typeof command !== 'function' || !evidence?.put
     || !rpcUrl?.startsWith('https://') || !/^0x[0-9a-fA-F]{64}$/.test(privateKey || '')
     || (juror !== null && !/^0x[0-9a-fA-F]{40}$/.test(juror)))
@@ -60,8 +61,11 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
   const routes = pools.flatMap(pool => pool.prepared.draft.events.flatMap((event, eventIndex) =>
     event.route === 'reality' ? [{ id: `${pool.pool}-${eventIndex}`, record: pool, event, eventIndex,
       questionId: event.source.questionId.toLowerCase() }] : []));
-  const results = new Map(), errors = new Map(), verified = new Set();
-  let timer = null, running = false, cycles = 0, lastError = null, lastFinishedAt = null;
+  const results = new Map(), errors = new Map(), verified = new Set(), finished = new Set();
+  let timer = null, running = false, cycles = 0, lastError = null, lastFinishedAt = null, lastWithdrawAt = null;
+  // Nothing can happen on Reality before a question opens, and a finalized question with claimed bonds and an
+  // executed court case never changes again, so neither costs a read.
+  const active = route => !finished.has(route.id) && now() >= route.event.observationEndsAt - 300;
 
   async function send(suffix, build) {
     const journal = `flurbo:hybrid-court:v1:${suffix}`, saved = await command('GET', journal);
@@ -94,10 +98,10 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
         const result = await send(`${q}:${state.disputeId}:execute-${round}`, () => ({ address: court.court,
           abi: courtAbi, functionName: 'execute',
           args: [BigInt(court.disputeId), BigInt(round), BigInt(2 * court.votesPerRound[round])] }));
-        if (result !== 'confirmed') return;
+        if (result !== 'confirmed') return false;
       }
     }
-    if (state.historyHash.toLowerCase() === zero) return;
+    if (state.historyHash.toLowerCase() === zero) return true;
     await send(`${q}:claim`, async () => ({ address: getAddress(event.source.reality), abi: realityAbi,
       functionName: 'claimWinnings', args: await realityClaimArgs(source, event, state) }));
   }
@@ -121,7 +125,10 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
     const summary = { proxyStatus: state.disputeStatus, disputeId: null, period: null, waiting: null,
       jurorVoteIds: null };
     results.set(route.id, summary);
-    if (state.finalized) { await afterFinal(route, state); return; }
+    if (state.finalized) {
+      if (await afterFinal(route, state)) finished.add(route.id);
+      return;
+    }
     const stored = await command('GET', `flurbo:hybrid-answer:v1:${q}:observation`);
     const observation = JSON.parse(stored || 'null');
     const proxyRequest = (functionName, args, value) => ({ address: proxy, abi: proxyAbi, functionName,
@@ -177,8 +184,11 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
     if (running) return;
     running = true; cycles++;
     try {
+      const due = routes.filter(active);
+      const withdrawDue = lastWithdrawAt === null || now() - lastWithdrawAt >= withdrawEverySeconds;
+      if (!due.length && !withdrawDue) { lastError = [...errors].map(([id, message]) => `${id}: ${message}`).join('; ') || null; return; }
       if (await source.getChainId() !== 11155111) throw Error('Hybrid court keeper chain mismatch');
-      for (const route of routes) {
+      for (const route of due) {
         try { await step(route); errors.delete(route.id); }
         catch (error) {
           const message = safeError(error);
@@ -186,8 +196,10 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
           errors.set(route.id, message);
         }
       }
-      try { await withdrawCredit(); errors.delete('withdraw'); }
-      catch (error) { errors.set('withdraw', safeError(error)); }
+      if (withdrawDue) {
+        try { await withdrawCredit(); errors.delete('withdraw'); lastWithdrawAt = now(); }
+        catch (error) { errors.set('withdraw', safeError(error)); }
+      }
       lastError = [...errors].map(([id, message]) => `${id}: ${message}`).join('; ') || null;
     } catch (error) {
       lastError = safeError(error);
@@ -198,7 +210,7 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
   return { tick,
     start() { if (!timer) { timer = setInterval(() => { void tick(); }, intervalMs); timer.unref(); void tick(); } },
     stop() { if (timer) clearInterval(timer); timer = null; },
-    status() { return { enabled: Boolean(timer), running, cycles, routes: routes.length,
+    status() { return { enabled: Boolean(timer), running, cycles, routes: routes.length, finished: finished.size,
       keeper: account.address, juror, lastError, lastFinishedAt, cases: Object.fromEntries(results) }; },
   };
 }

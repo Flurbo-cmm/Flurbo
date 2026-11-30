@@ -134,7 +134,8 @@ function fixture(over: Record<string, any> = {}) {
     return { hash: `0x${'7'.repeat(64)}`, uri: 'https://flurbopm.singu.online/api/oracle/evidence/0x' + '7'.repeat(64) };
   } };
   const build = (extra: Record<string, unknown> = {}) => hybridCourtKeeper({ pools, source, command, evidence,
-    rpcUrl: 'https://source.example', privateKey: keeperKey, keeperWallet, proxyCodeHash: keccak256('0x6080'), ...extra });
+    rpcUrl: 'https://source.example', privateKey: keeperKey, keeperWallet, proxyCodeHash: keccak256('0x6080'),
+    now: () => at + 3700, ...extra });
   return { build, writes, puts, values, events, source };
 }
 
@@ -280,4 +281,68 @@ test("status shows the juror's unvoted seats in the vote period", async () => {
   assert.equal(worker.status().juror, juror);
   const key = Object.keys(worker.status().cases)[0];
   assert.deepEqual(worker.status().cases[key].jurorVoteIds, [0]);
+});
+
+function countCalls(source: any) {
+  const calls: string[] = [];
+  for (const [name, fn] of Object.entries(source)) if (typeof fn === 'function')
+    source[name] = (input: any, ...rest: any[]) => {
+      calls.push(name === 'readContract' ? `readContract:${input.functionName}` : name);
+      return (fn as any)(input, ...rest);
+    };
+  return calls;
+}
+
+test('a settled question is read once and then left alone', async () => {
+  const { build, source } = fixture({ finalized: true, history: zero });
+  const calls = countCalls(source);
+  const worker = build();
+  await worker.tick();
+  assert.ok(calls.includes('readContract:isFinalized'));
+  calls.length = 0;
+  await worker.tick();
+  assert.deepEqual(calls, []);
+  assert.equal(worker.status().finished, 2);
+  assert.equal(worker.status().lastError, null);
+});
+
+test('a question that keeps unclaimed bonds stays watched', async () => {
+  const { build, source } = fixture({ finalized: true,
+    logs: [{ args: { answer: yes, history_hash: `0x${'4'.repeat(64)}`, user: keeper, bond: 100000000000000n } }] });
+  const calls = countCalls(source);
+  const worker = build();
+  await worker.tick();
+  calls.length = 0;
+  await worker.tick();
+  assert.ok(calls.includes('readContract:isFinalized'));
+  assert.equal(worker.status().finished, 0);
+});
+
+test('questions are not read before their answer window opens', async () => {
+  const { build, source, writes } = fixture();
+  const calls = countCalls(source);
+  let clock = at + 3600 - 301;
+  const worker = build({ now: () => clock });
+  await worker.tick();
+  assert.deepEqual(calls.filter(call => !['getChainId', 'readContract:balanceOf'].includes(call)), []);
+  assert.deepEqual(writes, []);
+  clock = at + 3600 - 300;
+  await worker.tick();
+  assert.ok(calls.includes('readContract:getBond'));
+});
+
+test('keeper Reality credit is checked at most once an hour', async () => {
+  const { build, source } = fixture({ finalized: true, history: zero });
+  const calls = countCalls(source);
+  let clock = at + 3700;
+  const worker = build({ now: () => clock });
+  const checks = () => calls.filter(call => call === 'readContract:balanceOf').length;
+  await worker.tick();
+  assert.equal(checks(), 1);
+  clock += 60;
+  await worker.tick();
+  assert.equal(checks(), 1);
+  clock += 3600;
+  await worker.tick();
+  assert.equal(checks(), 2);
 });

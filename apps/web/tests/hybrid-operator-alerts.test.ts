@@ -185,3 +185,40 @@ test('mechanical questions report proposal, challenge and result', () => {
   assert.ok(done.some((a: any) => a.id.startsWith('finalized:')));
   assert.ok(done.some((a: any) => a.id.startsWith('delivered:')));
 });
+
+const settled = () => pool([{ phase: 3, result: 2, reality: reality({ bondWei: '1', answerLabel: 'Yes', finalized: true }) },
+  { phase: 3, result: 1, reality: reality({ bondWei: '1', answerLabel: 'No', finalized: true }) }], { delivered: true, resolved: true });
+
+test('a delivered pool is read once and then left alone', async () => {
+  let reads = 0;
+  const h = fixture(null, { readPool: async () => { reads++; return settled(); } });
+  assert.equal(await h.alerts.tick(), 'baseline 1 pool');
+  assert.equal(await h.alerts.tick(), 'idle');
+  assert.equal(await h.alerts.tick(), 'idle');
+  assert.equal(reads, 1);
+});
+
+test('a delivered pool stays watched until its alerts are sent', async () => {
+  let reads = 0;
+  const h = fixture(pool([open(), open()]));
+  const alerts = hybridOperatorAlerts({ pools: [record], command: memory().command, from: 'ops@example.com',
+    to: ['owner@example.com'], origin, now: () => at + 3700,
+    readPool: async () => { reads++; return reads === 1 ? pool([open(), open()]) : settled(); },
+    deliver: async () => { if (reads === 2) throw Error('down'); return 'id'; } });
+  await alerts.tick();
+  assert.equal(await alerts.tick(), 'send failed; retained');
+  assert.equal(await alerts.tick(), 'sent 1');
+  assert.equal(await alerts.tick(), 'idle');
+  assert.equal(reads, 3);
+  assert.deepEqual(h.sent, []);
+});
+
+test('a pool is not read before its first question opens', async () => {
+  let reads = 0, clock = at + 3600 - 301;
+  const h = fixture(null, { now: () => clock, readPool: async () => { reads++; return pool([open(), open()]); } });
+  await h.alerts.tick();
+  assert.equal(reads, 0);
+  clock = at + 3600 - 300;
+  await h.alerts.tick();
+  assert.equal(reads, 1);
+});

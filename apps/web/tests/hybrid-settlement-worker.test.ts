@@ -210,7 +210,7 @@ function workerFixture({ failChain = false, answeredBond = 0n, finalAtLatest = f
   const packetStore = { put: async () => { throw Error('unused'); }, get: async () => { throw Error('unused'); } };
   const answererWallet = { writeContract: async (request: any) => {
     writes.push(request); return `0x${String(writes.length).repeat(64)}`; } };
-  const build = () => hybridSettlementWorker({ pools, market, source, command: redis.command, archive,
+  const build = (extra: Record<string, unknown> = {}) => hybridSettlementWorker({ pools, market, source, command: redis.command, archive,
     captureStore, packetStore, origin,
     oracleEvidence: { putRelay: async (evidence: string) => `${origin}/api/oracle/evidence/${keccak256(toHex(evidence))}` },
     marketRpcUrl: 'https://market.example', sourceRpcUrl: 'https://source.example',
@@ -218,8 +218,8 @@ function workerFixture({ failChain = false, answeredBond = 0n, finalAtLatest = f
     answererWallet, proposerWallet: {}, request: publicRequest(archive),
     relayWallet: { writeContract: relayWrite || (async (request: any) => {
       writes.push(request); return `0x${String(writes.length).repeat(64)}`; }) },
-    now: () => at + 3700 });
-  return { build, writes, reads, redis, bond, pool: first.pool, controls, events };
+    now: () => at + 3700, ...extra });
+  return { build, writes, reads, redis, bond, pool: first.pool, controls, events, source };
 }
 
 test('answer is submitted once across restarts', async () => {
@@ -506,4 +506,58 @@ test('no sweep below the minimum, before close or on a protocol 3 pool', async (
   await fixed.build().tick();
   assert.equal(fixed.reads.includes('surplus'), false);
   assert.equal(fixed.writes.some(call => call.functionName === 'withdrawSurplus'), false);
+});
+
+test('a pool is not read before its first question ends or it closes', async () => {
+  const fixture = workerFixture();
+  let clock = at - 3600 - 301;
+  const worker = fixture.build({ now: () => clock });
+  await worker.tick();
+  assert.deepEqual(fixture.reads, []);
+  clock = at - 3600 - 300;
+  await worker.tick();
+  assert.ok(fixture.reads.includes('caseState'));
+});
+
+test('a delivered pool is checked at most once an hour', async () => {
+  const fixture = workerFixture({ resolved: true });
+  let clock = at + 3700;
+  const worker = fixture.build({ now: () => clock });
+  await worker.tick();
+  assert.ok(fixture.reads.includes('delivered'));
+  fixture.reads.length = 0;
+  clock += 60;
+  await worker.tick();
+  assert.deepEqual(fixture.reads, []);
+  clock += 3600;
+  await worker.tick();
+  assert.ok(fixture.reads.includes('delivered'));
+  assert.equal(worker.status().lastError, null);
+});
+
+test('a delivered pool with a pending sweep stays watched', async () => {
+  const fixture = workerFixture({ ls: true, resolved: true, surplus: 1_500_000n });
+  const worker = fixture.build();
+  await worker.tick();
+  assert.equal(worker.status().sweeps['objective-test'], 'submitted');
+  fixture.reads.length = 0;
+  await worker.tick();
+  assert.ok(fixture.reads.includes('surplus'));
+});
+
+test('answer wallet Reality credit is checked at most once an hour', async () => {
+  const fixture = workerFixture({ resolved: true });
+  const read = fixture.source.readContract;
+  let checks = 0;
+  fixture.source.readContract = async (input: any) => { if (input.functionName === 'balanceOf') checks++; return read(input); };
+  let clock = at + 3700;
+  const worker = fixture.build({ now: () => clock });
+  await worker.tick();
+  assert.equal(checks, 1);
+  clock += 60;
+  await worker.tick();
+  assert.equal(checks, 1);
+  clock += 3600;
+  await worker.tick();
+  assert.equal(checks, 2);
 });

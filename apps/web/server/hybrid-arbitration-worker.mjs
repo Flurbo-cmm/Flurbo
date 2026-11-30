@@ -136,6 +136,8 @@ export function hybridArbitrationWorker({ routes, market, source, command, evide
   const marketWallet = relayWallet || createWalletClient({ account: relay, chain: monad,
     transport: http(marketRpcUrl, { timeout: 20_000 }) });
   let timer = null, running = false, cycles = 0, lastError = null, lastFinishedAt = null;
+  // A finalized question cannot be challenged again, so it is not read after that.
+  const finished = new Set();
 
   async function send(route, action, requestId, client, wallet, request) {
     const key = journalKey(route, action, requestId), saved = await command('GET', key);
@@ -163,7 +165,9 @@ export function hybridArbitrationWorker({ routes, market, source, command, evide
     running = true; cycles++;
     try {
       for (const route of routes) {
+        if (finished.has(route.id)) continue;
         const snapshot = await hybridDisputeSnapshot(route, market, source);
+        if (Number(snapshot.state?.phase) === 3) finished.add(route.id);
         if (snapshot.action === 'wait') continue;
         if (snapshot.action === 'open') {
           const retained = await caseEvidence(route, snapshot, market, evidence);
