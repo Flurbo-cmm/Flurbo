@@ -220,7 +220,7 @@ Content sits in a 1200px container with gutters of 16, 24, 32 and 40px at the 64
 
 The market board fits one screen: a category sub-navigation, a one-line toolbar, then a grid of tiles at least 272px wide and 124px tall (68px compact on phones) with a 12px gap, paged so it never scrolls. Below 560px of usable height it falls back to a scrolling list.
 
-A market page has two columns from 1024px (8 and 4): the chart and tabbed details on the left, the trade ticket on the right, sticky while it fits. On phones the order is ticket, chart, details, then position. Reading pages (docs, account) use a single column of at most 720px. Spacing follows a 4px base scale.
+A market page has two columns from 1024px (8 and 4): the chart and tabbed details on the left, the trade ticket on the right, sticky while it fits. On phones the order is ticket, chart, details, then position. Reading pages (docs, account, the explainer) use a single column of at most 720px. Spacing follows a 4px base scale.
 
 Tables never scroll sideways: below 768px optional columns hide and their content moves into an expandable row detail, or rows reflow into labelled lines with explicit table roles.
 
@@ -286,6 +286,9 @@ Nearly square. Tags have 2px corners; controls and tiles 4px; panels and sheets 
 
 ### Linked questions callout
 Hairline lines with lime squares connect a question to the outcomes it is priced from, as on an engraved banknote: on the market page's Linked tab and on the board when hovering a pool. The combination slip in the ticket uses the same leader and joint square. The landing hero uses the same idea on canvas: hairline leaders from a summit or the joint peak to a small block of mono figures.
+
+### Article
+The explainer at /combinatorial-information-markets is set like a short paper on the paper ground: a pixel h1, a standfirst, a mono byline, an abstract marked by a 2px ink rule on its left, a numbered contents list and numbered sections. Equations sit in mono with their number on the right. Tables follow booktabs: a caption above, 1.5px ink rules at top and bottom, a hairline under the header and no row rules. Citations are mono [n] links to a numbered reference list. Its copy lives in shared/explainer.mjs, which the server also renders for crawlers.
 
 ## Landing page
 

@@ -371,6 +371,7 @@ export default function Docs() {
             <li><strong>Average per share</strong> in the ticket shows the impact at your size. The difference between the 1-share price and your average is what moving the pool costs you.</li>
           </ul>
           <p>Prices are the pool's estimates. Being internally consistent does not make them accurate, and none of the properties above promises a profit.</p>
+          <p><Link href="/combinatorial-information-markets">Combinatorial information markets: an introduction</Link> sets out the theory behind these properties, with its sources.</p>
         </section>
 
         <section id="agents" aria-labelledby="agents-title">

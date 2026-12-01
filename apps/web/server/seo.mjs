@@ -1,4 +1,5 @@
 import { DEFINITION, DOCS_FAQ, DOCS_INTRO, DOCS_SECTIONS, FOUNDER, LANDING, PAGES, PROFILES, PROOF, faqText, pageTitle } from '../shared/site-content.mjs';
+import { ARTICLE, articleText, equation, mathParts, segmentText } from '../shared/explainer.mjs';
 
 // Signed-in application routes: crawlers are asked not to fetch them, and any copy that is fetched is not indexed.
 export const APP_ROUTES = ['/markets', '/conditionals', '/oracle', '/portfolio', '/history', '/agents', '/access', '/fund',
@@ -6,7 +7,7 @@ export const APP_ROUTES = ['/markets', '/conditionals', '/oracle', '/portfolio',
 
 const esc = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const LOGO = '/brand/flurbo-icon-512.png';
+const LOGO = '/brand/flurbo-icon-512.png', BANNER = '/brand/flurbo-social-banner-v2.png';
 
 function meta(pathname, notFound) {
   const page = !notFound && PAGES[pathname];
@@ -26,8 +27,21 @@ function structuredData(page, origin) {
     { '@type': 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description,
       isPartOf: { '@id': site }, about: { '@id': org }, inLanguage: 'en' },
   ];
-  if (page.path === '/') graph.push({ '@type': 'DefinedTerm', '@id': `${origin}/#combinatorial-information-market`,
-    name: 'Combinatorial information market', description: DEFINITION, url: `${origin}/docs#help` });
+  const term = { '@type': 'DefinedTerm', '@id': `${origin}/#combinatorial-information-market`,
+    name: 'Combinatorial information market', description: DEFINITION, url: origin + ARTICLE.path };
+  if (page.path === '/') graph.push(term);
+  if (page.path === ARTICLE.path) {
+    graph.push(term, { '@type': 'Article', '@id': `${url}#article`, headline: ARTICLE.headline,
+      description: segmentText(ARTICLE.abstract), datePublished: ARTICLE.published, dateModified: ARTICLE.published,
+      author: { '@type': 'Person', name: ARTICLE.author.name, url: ARTICLE.author.url }, publisher: { '@id': org }, mainEntityOfPage: { '@id': `${url}#webpage` },
+      image: origin + BANNER, inLanguage: 'en', about: { '@id': term['@id'] },
+      articleSection: ARTICLE.sections.map(section => section.heading), wordCount: articleText().split(/\s+/).length,
+      citation: ARTICLE.references.map(ref => ({ '@type': 'ScholarlyArticle', name: ref.title, author: ref.authors,
+        datePublished: ref.year, isPartOf: ref.venue, ...(ref.url ? { url: ref.url } : {}) })) });
+    graph.push({ '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Flurbo', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: ARTICLE.title, item: url }] });
+  }
   if (page.path === '/docs') {
     graph.push({ '@type': 'FAQPage', '@id': `${url}#faq`, url: `${url}#help`, mainEntity: DOCS_FAQ.map(entry => ({
       '@type': 'Question', name: entry.question, acceptedAnswer: { '@type': 'Answer', text: faqText(entry) } })) });
@@ -41,6 +55,19 @@ function structuredData(page, origin) {
 
 const answer = entry => entry.answer.map(part => typeof part === 'string' ? esc(part)
   : `<a href="/docs${esc(part.href)}">${esc(part.text)}</a>`).join('');
+
+const math = source => mathParts(source).map(part => part.sub !== undefined ? `<sub>${esc(part.sub)}</sub>`
+  : part.sup !== undefined ? `<sup>${esc(part.sup)}</sup>` : esc(part.text)).join('');
+const segments = list => list.map(s => typeof s === 'string' ? esc(s)
+  : 'cite' in s ? `<a class="explainer-cite" href="#ref-${s.cite}">[${s.cite}]</a>`
+  : 'math' in s ? `<code class="explainer-math">${math(s.math)}</code>` : `<a href="${esc(s.href)}">${esc(s.text)}</a>`).join('');
+const table = ({ id, caption, head, rows, rowHeaders, numeric }) => `<figure class="explainer-table${numeric ? ' explainer-table-numeric' : ''}" id="table-${id}">
+<figcaption>${esc(caption)}</figcaption><table>
+<thead><tr>${head.map(cell => cell ? `<th scope="col">${esc(cell)}</th>` : '<td></td>').join('')}</tr></thead>
+<tbody>${rows.map(row => `<tr>${row.map((cell, i) => i === 0 && rowHeaders ? `<th scope="row">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+</table></figure>`;
+const block = b => b.p ? `<p>${segments(b.p)}</p>` : b.eq ? `<div class="explainer-eq"><code>${math(equation(b.eq))}</code><span class="explainer-eq-n">(${b.n})</span></div>` : table(b.table);
+const published = date => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // The page as plain HTML, using the same classes as the React page so the first paint matches. React replaces it.
 function staticContent(path) {
@@ -58,6 +85,17 @@ ${LANDING.ways.map((way, i) => `<li><a href="${['/signup', '/docs#pricing', '/do
 <div><dt>Collateral</dt><dd>Test AUSD</dd></div></dl></section>
 <section class="home-close home-band" aria-labelledby="close-title"><h2 id="close-title">${esc(LANDING.close)}</h2><a class="btn btn-inverse btn-lg" href="/signup">Get early access</a></section>
 </main></div>`;
+  if (path === ARTICLE.path) return `<div class="app-shell"><main class="page explainer">
+<article class="explainer-article" aria-labelledby="explainer-title"><header class="explainer-head">
+<h1 id="explainer-title">${esc(ARTICLE.title)}</h1><p class="explainer-standfirst">${esc(ARTICLE.standfirst)}</p>
+<p class="explainer-byline"><a href="${esc(ARTICLE.author.url)}" rel="author">${esc(ARTICLE.author.name)}</a> <span aria-hidden="true">/</span> <time datetime="${ARTICLE.published}">${published(ARTICLE.published)}</time></p></header>
+<section class="explainer-abstract" aria-labelledby="abstract-title"><h2 id="abstract-title">Abstract</h2><p>${segments(ARTICLE.abstract)}</p></section>
+<nav class="explainer-contents" aria-label="Contents"><ol>${ARTICLE.sections.map(s => `<li><a href="#${s.id}">${esc(s.heading)}</a></li>`).join('')}<li><a href="#references">References</a></li></ol></nav>
+${ARTICLE.sections.map((s, i) => `<section id="${s.id}" aria-labelledby="${s.id}-title"><h2 id="${s.id}-title"><span class="explainer-n">${i + 1}</span>${esc(s.heading)}</h2>
+${s.blocks.map(block).join('\n')}</section>`).join('\n')}
+<section id="references" aria-labelledby="references-title"><h2 id="references-title">References</h2><ol class="explainer-references">
+${ARTICLE.references.map(r => `<li id="ref-${r.id}"><span class="explainer-ref-n">[${r.id}]</span><span>${esc(r.authors)}. ${r.year}. ${esc(r.title)}. <i>${esc(r.venue)}</i>.${r.url ? ` <a href="${esc(r.url)}">${esc(r.url)}</a>` : ''}</span></li>`).join('\n')}
+</ol></section></article></main></div>`;
   if (path === '/docs') return `<div class="app-shell"><main class="docs-static">
 <h1>${esc(DOCS_INTRO.title)}</h1><p>${esc(DOCS_INTRO.lede)}</p>
 <nav aria-label="Guide sections">${DOCS_SECTIONS.map(([group, items]) => `<h2>${esc(group)}</h2><ul>${items.map(([id, label]) =>
@@ -93,7 +131,7 @@ export function renderShell(html, pathname, origin, { notFound = false } = {}) {
 }
 
 export function robotsTxt(origin) {
-  return ['# Public pages: the landing page, the guide and account creation.',
+  return ['# Public pages: the landing page, the guide, the explainer and account creation.',
     '# Signed-in application pages are not useful to crawlers.',
     'User-agent: *', 'Allow: /', ...APP_ROUTES.map(path => `Disallow: ${path}`), 'Disallow: /api/', '',
     `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
@@ -129,6 +167,7 @@ Flurbo is an invite-based preview on Monad testnet. Every asset is a test asset 
 
 - [Home](${origin}/): ${PAGES['/'].description}
 - [Guide](${origin}/docs): ${PAGES['/docs'].description}
+- [${ARTICLE.headline}](${origin}${ARTICLE.path}): ${PAGES[ARTICLE.path].description}
 - [Create an account](${origin}/signup): ${PAGES['/signup'].description}
 `;
 }

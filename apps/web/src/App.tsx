@@ -135,15 +135,17 @@ const LoginRoute = () => <AuthShell mode="login" />;
 const SignupRoute = () => <AuthShell mode="signup" />;
 const NotFoundRoute = () => <AppShell><NotFound /></AppShell>;
 
-// The guide is public but long, so it loads on demand like the signed-in pages.
-function DocsRoute() {
-  const route = useRoutePage('docs');
+// The guide and the explainer are public but long, so they load on demand like the signed-in pages.
+function ReadingRoute({ page, label }: { page: 'docs' | 'explainer'; label: string }) {
+  const route = useRoutePage(page);
   const Page = route.Page;
-  const gate = useLoadGate('docs', { pending: !Page && !route.error, error: route.error, label: 'Loading the guide', retry: route.error ? route.retry : undefined });
+  const gate = useLoadGate(page, { pending: !Page && !route.error, error: route.error, label, retry: route.error ? route.retry : undefined });
   return <AppShell>{Page ? <Page /> : <main id="main" tabIndex={-1} className="page route-pending" aria-busy="true">
-    {!gate.covered && <><span className="progress-line" aria-hidden="true" /><p role="status" className="busy-text">Loading the guide...</p></>}
+    {!gate.covered && <><span className="progress-line" aria-hidden="true" /><p role="status" className="busy-text">{label}...</p></>}
   </main>}</AppShell>;
 }
+const DocsRoute = () => <ReadingRoute page="docs" label="Loading the guide" />;
+const ExplainerRoute = () => <ReadingRoute page="explainer" label="Loading the article" />;
 
 function AccountRoute() {
   const preview = usePreviewAccess();
@@ -230,6 +232,7 @@ export default function App() {
     <Switch>
       <Route path="/" component={HomeRoute} />
       <Route path="/docs" component={DocsRoute} />
+      <Route path="/combinatorial-information-markets" component={ExplainerRoute} />
       <Route path="/login" component={LoginRoute} />
       <Route path="/signup" component={SignupRoute} />
       <Route path="/markets" component={AccountRoute} />
