@@ -73,7 +73,7 @@ function Header() {
       <header ref={header} className={`site-header ${isHome ? "site-header-home" : "site-header-subpage"}`} data-scrolled={scrolled}>
         <div className="header-inner">
           <Link href="/" className="brand-link" aria-label="Flurbo home">
-            <BrandLogo title="Flurbo" />
+            <BrandLogo title="Flurbo" inverse={isHome} />
           </Link>
           <nav id="main-nav" className={`main-nav ${open ? "main-nav-open" : ""}`} aria-label="Main navigation"
             onClick={(event) => {
@@ -106,13 +106,13 @@ function Header() {
   );
 }
 
-function AppShell({ children, compactFooter = false, footer = true }: { children: React.ReactNode; compactFooter?: boolean; footer?: boolean }) {
+function AppShell({ children, compactFooter = false, footer = true, dark = false }: { children: React.ReactNode; compactFooter?: boolean; footer?: boolean; dark?: boolean }) {
   return (
-    <div className="app-shell">
+    <div className={`app-shell${dark ? ' app-shell-dark' : ''}`}>
       <a className="skip-link" href="#main">Skip to content</a>
       <Header />
       {children}
-      {footer && <SiteFooter compact={compactFooter} />}
+      {footer && <SiteFooter compact={compactFooter} inverse={dark} />}
       <PendingDock />
       <WalletLinkSheet />
       <ShortcutHelp />
@@ -129,7 +129,7 @@ function AuthShell({ mode }: { mode: "login" | "signup" | "account" }) {
 }
 
 // Route components are declared once: an inline component would remount its page whenever the app re-renders.
-const HomeRoute = () => <AppShell><Home /></AppShell>;
+const HomeRoute = () => <AppShell dark><Home /></AppShell>;
 const LoginRoute = () => <AuthShell mode="login" />;
 const SignupRoute = () => <AuthShell mode="signup" />;
 const NotFoundRoute = () => <AppShell><NotFound /></AppShell>;
