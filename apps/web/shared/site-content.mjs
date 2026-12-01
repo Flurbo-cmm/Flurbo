@@ -3,6 +3,10 @@
 
 export const DEFINITION = 'A combinatorial information market prices many related questions at once from one funded pool. Besides each question on its own, you can trade combinations such as A and B and trade or read conditionals such as B if A, and every price comes from the same joint distribution, so the prices always agree.';
 
+// The brand's own public profile, and its founder's site, as linked from the footer and structured data.
+export const PROFILES = { x: 'https://x.com/flurbo_pm' };
+export const FOUNDER = { name: 'Anany Rai', url: 'https://singu.online' };
+
 // Illustrative example on the landing; the proof links point at a real pool and its Reality.eth question.
 export const PROOF = {
   pool: '0x0fc7a9634f52DD5bF91c252587f912d5e121d528',

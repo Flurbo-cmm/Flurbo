@@ -2,6 +2,8 @@ export type FaqPart = string | { text: string; href: string };
 export type FaqEntry = { question: string; answer: FaqPart[] };
 export type PageMeta = { title: string; description: string; index: boolean; theme: string };
 export const DEFINITION: string;
+export const PROFILES: { x: string };
+export const FOUNDER: { name: string; url: string };
 export const PROOF: { pool: string; questionTx: string };
 export const LANDING: {
   title: string; lede: string; waysTitle: string; close: string;

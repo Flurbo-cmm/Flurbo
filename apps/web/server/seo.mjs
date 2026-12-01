@@ -1,4 +1,4 @@
-import { DEFINITION, DOCS_FAQ, DOCS_INTRO, DOCS_SECTIONS, LANDING, PAGES, PROOF, faqText, pageTitle } from '../shared/site-content.mjs';
+import { DEFINITION, DOCS_FAQ, DOCS_INTRO, DOCS_SECTIONS, FOUNDER, LANDING, PAGES, PROFILES, PROOF, faqText, pageTitle } from '../shared/site-content.mjs';
 
 // Signed-in application routes: crawlers are asked not to fetch them, and any copy that is fetched is not indexed.
 export const APP_ROUTES = ['/markets', '/conditionals', '/oracle', '/portfolio', '/history', '/agents', '/access', '/fund',
@@ -20,7 +20,8 @@ function structuredData(page, origin) {
   const graph = [
     { '@type': 'Organization', '@id': org, name: 'Flurbo', url: `${origin}/`,
       logo: { '@type': 'ImageObject', url: origin + LOGO, width: 512, height: 512 },
-      description: 'Flurbo runs combinatorial information markets: one funded pool prices every question, combination and what-if.' },
+      description: 'Flurbo runs combinatorial information markets: one funded pool prices every question, combination and what-if.',
+      sameAs: [PROFILES.x], founder: { '@type': 'Person', name: FOUNDER.name, url: FOUNDER.url } },
     { '@type': 'WebSite', '@id': site, name: 'Flurbo', url: `${origin}/`, publisher: { '@id': org }, inLanguage: 'en' },
     { '@type': 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description,
       isPartOf: { '@id': site }, about: { '@id': org }, inLanguage: 'en' },
@@ -118,6 +119,11 @@ Flurbo is an invite-based preview on Monad testnet. Every asset is a test asset 
 - A share pays 1 test AUSD if its answer is correct and 0 if it is wrong.
 - Each market publishes its source, rule and deadlines before trading. Answers are proposed with a bond through a source reader or a Reality.eth question; any challenge goes to Kleros jurors, and the final answer is reported to the pool on Monad testnet.
 - Agents can trade through SDKs in TypeScript, Python, Rust and C++, starting in paper mode.
+
+## Elsewhere
+
+- [Flurbo on X](${PROFILES.x})
+- Founder: [${FOUNDER.name}](${FOUNDER.url})
 
 ## Pages
 

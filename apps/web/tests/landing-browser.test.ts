@@ -58,6 +58,7 @@ test('landing hero, example pools, proof links and anchors work on desktop and m
       assert.ok(hrefs.some(href => href.includes(EXAMPLE.proofQuestionTx.toLowerCase())), 'a proof link opens the Reality.eth question');
 
       for (const id of ['the-idea', 'how-it-works']) assert.equal(await page.locator('#' + id).count(), 1, `#${id} exists`);
+      assert.equal(await page.locator('footer a[href="https://x.com/flurbo_pm"][rel~="me"]').count(), 1, 'the footer links the X profile');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal scroll');
       assert.deepEqual([...new Set(api)].filter(path => !ALLOWED.has(path)), [], 'only the session and access checks are read');
       assert.deepEqual(errors, []);

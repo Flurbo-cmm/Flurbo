@@ -1,5 +1,6 @@
 import { Link } from 'wouter';
 import BrandLogo from './BrandLogo';
+import { PROFILES } from '../../shared/site-content.mjs';
 
 export default function SiteFooter({ compact = false, inverse = false }: { compact?: boolean; inverse?: boolean }) {
   return (
@@ -11,6 +12,7 @@ export default function SiteFooter({ compact = false, inverse = false }: { compa
         <nav className="footer-links" aria-label="Footer">
           <Link href="/docs">Docs</Link>
           <a href="/#how-it-works">How it works</a>
+          <a href={PROFILES.x} rel="me noopener noreferrer" target="_blank">@flurbo_pm on X</a>
         </nav>
         <p className="footer-note">Monad testnet preview. Test assets only.</p>
       </div>
