@@ -242,13 +242,6 @@ export default function Docs() {
           <p>These are the pool's estimates at the block shown, not independent evidence. A relationship between two questions does not mean that one causes the other.</p>
         </section>
 
-        <section id="conditionals" aria-labelledby="conditionals-title">
-          <h2 id="conditionals-title">Conditional predictions</h2>
-          <p>A conditional prediction counts only if something else happens first. "If the first question is Yes, then the second is Yes" pays 1 test AUSD per share when both happen, pays nothing when the first happens and the second does not, and is refunded in full when the first does not happen.</p>
-          <p>Open Conditionals, choose the If answer and the Then answer, and the page shows the pool's chance of the Then answer in both cases, If Yes and If No, next to the chance of the If answer itself. The price per share sits a little above the chance; on an unlikely If answer it sits further above, because you only pay for the case that counts.</p>
-          <p>If a question is Void, the payout averages its two answers, as for every Flurbo prediction. Conditional pools settle exactly like other pools, through Reality.eth with Kleros for disputes.</p>
-        </section>
-
         <section id="thesis" aria-labelledby="thesis-title">
           <h2 id="thesis-title">Build your thesis</h2>
           <p>Build your thesis, under the Linked tab, puts your own view into numbers and compares it with the pool. Enter the chance A is Yes, the chance B is Yes if A is Yes, and the chance B is Yes if A is No. Those three numbers decide your chance for all four outcomes.</p>

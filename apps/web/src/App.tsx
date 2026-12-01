@@ -21,7 +21,6 @@ export const brand = "flurbo";
 
 const APP_LINKS = [
   { href: '/markets', label: 'Markets', match: (path: string) => path === '/markets' || path.startsWith('/markets/') },
-  { href: '/conditionals', label: 'Conditionals', match: (path: string) => path === '/conditionals' || path.startsWith('/conditionals/') },
   { href: '/agents', label: 'Agents', match: (path: string) => path === '/agents' || path.startsWith('/agents/') },
   { href: '/portfolio', label: 'Portfolio', match: (path: string) => path === '/portfolio' },
   { href: '/access', label: 'Your account', match: (path: string) => path === '/access' },
@@ -161,7 +160,6 @@ function AccountRoute() {
   const locationKey: RouteKey | null = location==='/access' ? 'access' : location==='/fund' ? 'fund'
     : operatorPath ? (checking || !testingAccess ? null : location==='/metrics' ? 'metrics' : 'workspace')
     : location==='/agents'||location.startsWith('/agents/') ? 'agents'
-    : location==='/conditionals'||location.startsWith('/conditionals/') ? 'conditionals'
     : location.startsWith('/markets/')||['/markets','/portfolio'].includes(location) ? 'markets' : 'workspace';
   const approved = !!preview.access?.approved;
   const key: RouteKey | null = !authenticated ? null : checking ? locationKey : !approved ? 'access' : locationKey;
@@ -175,7 +173,7 @@ function AccountRoute() {
     retry: route.error ? route.retry : checking ? preview.refresh : undefined,
   });
 
-  useEffect(() => { if (approved) preloadRoutes(['markets', 'conditionals', 'agents', 'access', 'fund']); }, [approved]);
+  useEffect(() => { if (approved) preloadRoutes(['markets', 'agents', 'access', 'fund']); }, [approved]);
 
   useEffect(() => {
     if (!state.restoring && !authenticated) {
@@ -236,8 +234,6 @@ export default function App() {
       <Route path="/login" component={LoginRoute} />
       <Route path="/signup" component={SignupRoute} />
       <Route path="/markets" component={AccountRoute} />
-      <Route path="/conditionals" component={AccountRoute} />
-      <Route path="/conditionals/:pool" component={AccountRoute} />
       <Route path="/oracle" component={LegacyOracleRoute} />
       <Route path="/oracle/:id" component={LegacyOracleRoute} />
       <Route path="/markets/oracle/:id" component={AccountRoute} />

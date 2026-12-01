@@ -2,7 +2,7 @@ import { DEFINITION, DOCS_FAQ, DOCS_INTRO, DOCS_SECTIONS, FOUNDER, LANDING, PAGE
 import { ARTICLE, articleText, equation, mathParts, segmentText } from '../shared/explainer.mjs';
 
 // Signed-in application routes: crawlers are asked not to fetch them, and any copy that is fetched is not indexed.
-export const APP_ROUTES = ['/markets', '/conditionals', '/oracle', '/portfolio', '/history', '/agents', '/access', '/fund',
+export const APP_ROUTES = ['/markets', '/oracle', '/portfolio', '/history', '/agents', '/access', '/fund',
   '/account', '/events', '/metrics'];
 
 const esc = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -153,7 +153,7 @@ Flurbo is an invite-based preview on Monad testnet. Every asset is a test asset 
 
 ## How it works
 
-- One funded pool prices every question in it, every combination of answers and every conditional, from one joint distribution.
+- One funded pool prices every question in it and every combination of answers from one joint distribution, and shows how each answer moves the others.
 - A share pays 1 test AUSD if its answer is correct and 0 if it is wrong.
 - Each market publishes its source, rule and deadlines before trading. Answers are proposed with a bond through a source reader or a Reality.eth question; any challenge goes to Kleros jurors, and the final answer is reported to the pool on Monad testnet.
 - Agents can trade through SDKs in TypeScript, Python, Rust and C++, starting in paper mode.
