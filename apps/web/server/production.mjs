@@ -36,7 +36,6 @@ import { hybridPoolIndexes, hybridPortfolioService } from './hybrid-portfolio.mj
 import { hybridMarketService } from './hybrid-market-service.mjs';
 import { proofCaptureRules, proofCaptureService } from './proof-captures.mjs';
 import { hybridAgentPools } from './hybrid-pool-service.mjs';
-import { conditionalCatalog, conditionalMarketService } from './conditional-market-service.mjs';
 import { periodicTasks } from './scheduler.mjs';
 import { llmsTxt, renderShell, robotsTxt, sitemapXml } from './seo.mjs';
 
@@ -64,19 +63,13 @@ export function productionServer(config, store, staticRoot = dist) {
   const api = localApi({ publicOrigin: config.origin, rpcUrl: config.rpcUrl, store, sharedLimits: config.sharedLimits !== false, getLearningReport: () => config.learningReport,
     envioUrl: config.envioGraphqlUrl || null, clientAddress,
     applications:config.applications, previewAccess:config.previewAccess===undefined?previewAccess():config.previewAccess, testingOperatorAccount:config.testingOperatorAccount, testFaucet:config.testFaucet, learningPool: config.learningPool, learningOperatorAccount: config.learningOperatorAccount,
-    learningDashboardUrl: config.learningDashboardUrl, agentPools: config.agentPools, evidence: config.evidenceArchive, settlementPackets:config.settlementPackets, starter:config.starter, funding:config.fundingAlerts, oracle:config.oracle, oracleEvidenceStore:config.oracleEvidence, hybridNotices:config.hybridNotices, hybrid:config.hybrid, hybridPortfolio:config.hybridPortfolio, proofCaptures:config.proofCaptures, conditionals:config.conditionals });
+    learningDashboardUrl: config.learningDashboardUrl, agentPools: config.agentPools, evidence: config.evidenceArchive, settlementPackets:config.settlementPackets, starter:config.starter, funding:config.fundingAlerts, oracle:config.oracle, oracleEvidenceStore:config.oracleEvidence, hybridNotices:config.hybridNotices, hybrid:config.hybrid, hybridPortfolio:config.hybridPortfolio, proofCaptures:config.proofCaptures });
   config.metrics = api.metrics;
   config.notices = api.notices;
   return createServer({ requestTimeout: 30_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, async (req, res) => {
     for (const [key, value] of Object.entries(security)) res.setHeader(key, value);
     // Liveness only. This deliberately does not claim contracts or RPC are ready.
-    if (req.url === '/healthz' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(publicStatus({ service: 'flurbo', chain_state: 'not_checked', learning_comparison: config.learningReport ? 'ready' : config.learningStatus || 'unavailable', learning_pool: config.learningPool ? 'configured' : 'unavailable', learning_model: config.learningModelStatus || 'unavailable', scheduler: config.scheduler ? config.scheduler.status() : 'disabled', settlement_bot: config.scheduler ? config.scheduler.status() : 'disabled', agent_pools: config.agentPools ? { configured: config.agentPools.services.size, pending: config.agentPools.pending() } : null, oracle_answerer: config.oracleAnswerer ? config.oracleAnswerer.status() : 'disabled', oracle_relay: config.oracleRelay ? config.oracleRelay.status() : 'disabled', hybrid_settlement: config.hybridSettlement ? config.hybridSettlement.status() : 'disabled', hybrid_arbitration: config.hybridArbitration ? config.hybridArbitration.status() : 'disabled', hybrid_court: config.hybridCourt ? config.hybridCourt.status() : 'disabled', hybrid_alerts: config.hybridAlerts ? config.hybridAlerts.status() : 'disabled', proof_captures: config.proofCaptures ? `enabled (${config.proofCaptures.size} rules)` : 'disabled', conditionals: config.conditionals ? config.conditionals.status() : 'disabled' }))); return; }
-    // An alias host is only an address: it redirects into its page on the origin and never serves the app or the API.
-    if (Object.hasOwn(config.aliasHosts ?? {}, req.headers.host ?? '')) {
-      if (!req.url || req.url.length > 4096) { res.writeHead(414); res.end(); return; }
-      const path = req.url.split('?')[0], pool = /^\/0x[0-9a-fA-F]{40}$/.test(path);
-      res.writeHead(308, { Location: config.origin + config.aliasHosts[req.headers.host] + (pool ? path : ''), 'Cache-Control': 'public, max-age=3600' }); res.end(); return;
-    }
+    if (req.url === '/healthz' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(publicStatus({ service: 'flurbo', chain_state: 'not_checked', learning_comparison: config.learningReport ? 'ready' : config.learningStatus || 'unavailable', learning_pool: config.learningPool ? 'configured' : 'unavailable', learning_model: config.learningModelStatus || 'unavailable', scheduler: config.scheduler ? config.scheduler.status() : 'disabled', settlement_bot: config.scheduler ? config.scheduler.status() : 'disabled', agent_pools: config.agentPools ? { configured: config.agentPools.services.size, pending: config.agentPools.pending() } : null, oracle_answerer: config.oracleAnswerer ? config.oracleAnswerer.status() : 'disabled', oracle_relay: config.oracleRelay ? config.oracleRelay.status() : 'disabled', hybrid_settlement: config.hybridSettlement ? config.hybridSettlement.status() : 'disabled', hybrid_arbitration: config.hybridArbitration ? config.hybridArbitration.status() : 'disabled', hybrid_court: config.hybridCourt ? config.hybridCourt.status() : 'disabled', hybrid_alerts: config.hybridAlerts ? config.hybridAlerts.status() : 'disabled', proof_captures: config.proofCaptures ? `enabled (${config.proofCaptures.size} rules)` : 'disabled' }))); return; }
     if (legacyHosts.has(req.headers.host)) {
       if (!req.url || req.url.length > 4096) { res.writeHead(414); res.end(); return; }
       const path = req.url.split('?')[0], read = ['GET', 'HEAD'].includes(req.method);
@@ -135,7 +128,7 @@ export function productionServer(config, store, staticRoot = dist) {
         }
         // Serve agent deep links on direct visits too; API session and invite gates still protect data.
         const agentPage = /^\/agents(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(pathname);
-        const page = agentPage || /^\/conditionals(?:\/0x[0-9a-f]{40})?$/i.test(pathname) || /^\/oracle(?:\/[a-z0-9-]{1,64})?$/.test(pathname) || /^\/markets\/oracle\/[a-z0-9-]{1,64}$/.test(pathname) || /^\/markets\/hybrid\/0x[0-9a-f]{40}\/(?:[0-9]|[12][0-9]|3[01])(?:\/thesis)?$/i.test(pathname) || /^\/markets\/practice-[0-9a-f]{40}\/[0-3](?:\/thesis)?$/.test(pathname) || ['/', '/docs', '/combinatorial-information-markets', '/markets', '/fund', '/access', '/login', '/signup', '/account', '/portfolio', '/history', '/events', '/metrics'].includes(pathname);
+        const page = agentPage || /^\/oracle(?:\/[a-z0-9-]{1,64})?$/.test(pathname) || /^\/markets\/oracle\/[a-z0-9-]{1,64}$/.test(pathname) || /^\/markets\/hybrid\/0x[0-9a-f]{40}\/(?:[0-9]|[12][0-9]|3[01])(?:\/thesis)?$/i.test(pathname) || /^\/markets\/practice-[0-9a-f]{40}\/[0-3](?:\/thesis)?$/.test(pathname) || ['/', '/docs', '/combinatorial-information-markets', '/markets', '/fund', '/access', '/login', '/signup', '/account', '/portfolio', '/history', '/events', '/metrics'].includes(pathname);
         const brandAsset=/^\/brand\/(?:flurbo-icon-512\.png|flurbo-profile-2026\.png|flurbo-logo\.svg|flurbo-social-(?:landscape|portrait|banner|banner-v2)\.png)$/.test(pathname);
         const publicationAsset=pathname==='/hybrid-meta-evidence.json';
         if (!page && !brandAsset && !publicationAsset && !/^\/(?:assets\/[a-zA-Z0-9_.-]+|favicon(?:-contour)?\.svg|robots\.txt)$/.test(pathname)) { await notFound(pathname); return; }
@@ -154,16 +147,13 @@ export function productionServer(config, store, staticRoot = dist) {
 const companyFactories = { oracleCatalog, oracleClients, oracleEvidence, oracleService, oracleAnswerWorker, oracleRelayWorker,
   hybridSettlementCatalog, hybridSettlementWorker, hybridArbitrationWorker, hybridCourtKeeper, hybridOperatorAlerts,
   readPoolForAlerts, walletBalances, emailConfig, resendDelivery, hybridNoticePools, hybridPoolIndexes, hybridPortfolioService,
-  hybridMarketService, proofCaptureRules, proofCaptureService, hybridAgentPools, poolRpc, conditionalCatalog, conditionalMarketService };
+  hybridMarketService, proofCaptureRules, proofCaptureService, hybridAgentPools, poolRpc };
 
-// Company-site markets and workers. Members, agents, notices and Portfolio see hybrid pools; conditional pools are served
-// on their own routes, and the settlement, arbitration, court, alert and proof workers settle both alike.
+// Company-site markets and workers. Every service and worker sees the hybrid pools in config/hybrid-markets.json.
 export async function companyMarkets({ config, store, settlementStores, readConfig, env = process.env, factories = {} }) {
   const f = { ...companyFactories, ...factories };
   const catalog = f.oracleCatalog(await readConfig('config/oracle-markets.json'));
   const hybrid = f.hybridSettlementCatalog(await readConfig('config/hybrid-markets.json'));
-  const conditional = f.conditionalCatalog(await readConfig('config/conditional-markets.json'));
-  const settled = f.hybridSettlementCatalog({ schema: 'flurbo.hybrid-catalog.v1', pools: [...hybrid.pools, ...conditional.pools] });
   let hybridRelayTail = Promise.resolve();
   const hybridRelaySend = task => {
     const next = hybridRelayTail.then(task, task);
@@ -182,9 +172,7 @@ export async function companyMarkets({ config, store, settlementStores, readConf
   if (hybrid.pools.length) config.hybridPortfolio = f.hybridPortfolioService({ catalog: hybrid, market, indexes: hybridIndexes });
   if (hybrid.pools.length) config.hybrid = f.hybridMarketService({ catalog: hybrid,
     market, source, evidence: config.oracleEvidence, origin: config.evidenceOrigin, command: store.command });
-  if (conditional.pools.length) config.conditionals = f.conditionalMarketService({ catalog: conditional,
-    market, source, evidence: config.oracleEvidence, origin: config.evidenceOrigin, command: store.command });
-  const proofRules = f.proofCaptureRules(settled.pools);
+  const proofRules = f.proofCaptureRules(hybrid.pools);
   if (proofRules.size && env.FLURBO_PROOF_SUBMIT_TOKEN) config.proofCaptures = f.proofCaptureService({ rules: proofRules,
     captureStore: settlementStores.captureStore, token: env.FLURBO_PROOF_SUBMIT_TOKEN });
   if (catalog.routes.some(route => route.evidenceOrigin !== config.evidenceOrigin)) throw Error('Oracle evidence origin must match the evidence origin');
@@ -200,8 +188,8 @@ export async function companyMarkets({ config, store, settlementStores, readConf
       command: store.command, evidence: config.oracleEvidence, rpcUrl: config.rpcUrl,
       privateKey: env.FLURBO_ORACLE_RELAY_PRIVATE_KEY });
   }
-  if (env.FLURBO_HYBRID_SETTLEMENT_ENABLED === 'true' && settled.pools.length) {
-    config.hybridSettlement = f.hybridSettlementWorker({ pools: settled.pools, source, market,
+  if (env.FLURBO_HYBRID_SETTLEMENT_ENABLED === 'true' && hybrid.pools.length) {
+    config.hybridSettlement = f.hybridSettlementWorker({ pools: hybrid.pools, source, market,
       command: store.command, archive: config.evidenceArchive,
       captureStore: settlementStores.captureStore, packetStore: settlementStores.packetStore,
       oracleEvidence: config.oracleEvidence, origin: config.evidenceOrigin, marketRpcUrl: config.rpcUrl,
@@ -210,8 +198,8 @@ export async function companyMarkets({ config, store, settlementStores, readConf
       answererPrivateKey: env.FLURBO_HYBRID_ANSWER_PRIVATE_KEY || null,
       sourceRpcUrl: sepoliaRpc });
   }
-  if (env.FLURBO_HYBRID_ARBITRATION_ENABLED === 'true' && settled.pools.length) {
-    const routes = settled.pools.flatMap(pool => pool.prepared.draft.events.map((event, eventIndex) =>
+  if (env.FLURBO_HYBRID_ARBITRATION_ENABLED === 'true' && hybrid.pools.length) {
+    const routes = hybrid.pools.flatMap(pool => pool.prepared.draft.events.map((event, eventIndex) =>
       event.route === 'mechanical' ? { id: `${pool.id}-${eventIndex}`, pool: pool.pool,
         resolver: pool.resolver, adapter: pool.adapter, manager: pool.manager,
         relay: pool.prepared.relay, rulesHash: pool.rulesHash,
@@ -222,21 +210,21 @@ export async function companyMarkets({ config, store, settlementStores, readConf
       sourceRpcUrl: sepoliaRpc,
       managerPrivateKey: env.FLURBO_HYBRID_CASE_MANAGER_PRIVATE_KEY,
       relayPrivateKey: env.FLURBO_HYBRID_RELAY_PRIVATE_KEY, relaySend: hybridRelaySend });
-    const courtPools = settled.pools.filter(pool => pool.prepared.draft.events.some(event => event.route === 'reality'));
+    const courtPools = hybrid.pools.filter(pool => pool.prepared.draft.events.some(event => event.route === 'reality'));
     if (courtPools.length) config.hybridCourt = f.hybridCourtKeeper({ pools: courtPools, source, command: store.command,
       evidence: config.oracleEvidence, rpcUrl: sepoliaRpc,
       privateKey: env.FLURBO_HYBRID_CASE_MANAGER_PRIVATE_KEY,
       maxDisputeFeeWei: BigInt(env.FLURBO_HYBRID_MAX_DISPUTE_FEE_WEI || '20000000000000000'), juror });
   }
-  if (env.FLURBO_HYBRID_ALERTS_ENABLED === 'true' && settled.pools.length) {
+  if (env.FLURBO_HYBRID_ALERTS_ENABLED === 'true' && hybrid.pools.length) {
     try {
       const mail = f.emailConfig(env);
-      config.hybridAlerts = f.hybridOperatorAlerts({ pools: settled.pools, command: store.command,
+      config.hybridAlerts = f.hybridOperatorAlerts({ pools: hybrid.pools, command: store.command,
         readPool: record => f.readPoolForAlerts(record, market, source, juror), deliver: f.resendDelivery(mail),
         from: mail.from, to: mail.to, origin: config.origin,
         workers: () => ({ hybrid_settlement: config.hybridSettlement?.status(),
           hybrid_arbitration: config.hybridArbitration?.status(), hybrid_court: config.hybridCourt?.status() }),
-        balances: () => f.walletBalances(source, settled.pools, market) });
+        balances: () => f.walletBalances(source, hybrid.pools, market) });
     } catch { console.error('Hybrid alerts disabled: set FLURBO_MONITOR_EMAIL_TO, FLURBO_MONITOR_EMAIL_FROM and FLURBO_MONITOR_RESEND_KEY'); }
   }
 }

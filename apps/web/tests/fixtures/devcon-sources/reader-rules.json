@@ -1,13 +1,7 @@
 [
   {
-    "schema": "flurbo.human-question.v1",
-    "eventId": "cond-2-rn",
-    "question": "Will a candidate officially supported by the Rassemblement National be proclaimed elected President of the French Republic by the Conseil constitutionnel after the 2027 presidential election scheduled for 18 April and 2 May 2027?",
-    "observationEndsAt": 1810468800
-  },
-  {
     "schema": "flurbo.settlement-rule.v1",
-    "eventId": "cond-2-eurusd",
+    "eventId": "frankfurter-eurusd",
     "question": "Will the ECB EUR/USD reference rate published on Frankfurter for 3 May 2027 be at least 1.12 USD per EUR?",
     "source": {
       "id": "ecb-frankfurter-eur-usd",
@@ -51,7 +45,7 @@
   },
   {
     "schema": "flurbo.settlement-rule.v1",
-    "eventId": "cond-2-oat",
+    "eventId": "ecb-fr-10y",
     "question": "Will France's 10-year government bond yield for May 2027 in the ECB long-term interest rate statistics be at least 4.4 percent?",
     "source": {
       "id": "ecb-irs-fr-10y",

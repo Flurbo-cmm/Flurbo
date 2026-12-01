@@ -5,10 +5,12 @@ import { digest, settlementRuleAuthoringIssues, validateSettlementRule } from '.
 import { parseSettlementCapture } from '../server/settlement-evidence.mjs';
 import { HUMAN_QUESTION_SCHEMA, validateHumanQuestion } from '../scripts/create-hybrid-reality-pilot.mjs';
 
-const POOLS: Record<string, number> = { 'flb-2': 1793815200, 'cond-2': 1807984800 };
+const POOLS: Record<string, number> = { 'flb-2': 1793815200 };
 const rulesOf = (pool: string) => JSON.parse(readFileSync(new URL(`../../../config/markets/${pool}-rules.json`, import.meta.url), 'utf8'));
 const ruleOf = (pool: string, eventId: string) => rulesOf(pool).find((r: any) => r.eventId === eventId);
 const fixture = (name: string) => readFileSync(new URL(`fixtures/devcon-sources/${name}`, import.meta.url), 'utf8');
+// Reader rules for sources no listed pool uses any more, kept to cover the ECB and Frankfurter readers.
+const readerRule = (eventId: string) => JSON.parse(fixture('reader-rules.json')).find((r: any) => r.eventId === eventId);
 const capture = (r: any, body: string, contentType: string) => ({ requestedUrl: r.source.urls[0], finalUrl: r.source.urls[0], fetchedAt: r.timing.scheduledAt + 30,
   status: 200, contentType, complete: true, body, bytes: Buffer.byteLength(body), sha256: digest(body) });
 const read = (r: any, body: string, type = 'application/json; charset=utf-8') => parseSettlementCapture(validateSettlementRule(r), capture(r, body, type), r.timing.scheduledAt + 60).value;
@@ -73,7 +75,7 @@ test('ethereum base fee rule is a block-field snapshot after its time', () => {
 });
 
 test('ecb long-term rate reads the committed month', () => {
-  const committed = ruleOf('cond-2', 'cond-2-oat');
+  const committed = readerRule('ecb-fr-10y');
   const rule = (period: string, area = 'FR') => ({ ...committed, source: { ...committed.source, reader: { ...committed.source.reader, select: { REF_AREA: area }, period } } });
   const body = fixture('ecb-irs-fr-10y.json').replaceAll('"2026-09"', '"2027-05"'), type = 'application/vnd.sdmx.data+json;version=1.0.0-wd';
   assert.equal(read(committed, body, type), '4.44');
@@ -82,7 +84,7 @@ test('ecb long-term rate reads the committed month', () => {
 });
 
 test('frankfurter rate counts only for the committed date', () => {
-  const rule = ruleOf('cond-2', 'cond-2-eurusd'), live = fixture('frankfurter-eur-usd.json');
+  const rule = readerRule('frankfurter-eurusd'), live = fixture('frankfurter-eur-usd.json');
   assert.equal(read(rule, live.replace('"2026-10-30"', '"2027-05-03"')), '1.1172');
   assert.equal(reason(() => read(rule, live)), 'OBSERVATION_IDENTITY_MISMATCH');
 });

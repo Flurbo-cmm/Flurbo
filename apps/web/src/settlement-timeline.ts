@@ -9,7 +9,7 @@ export type TimelineSnapshot = { closesAt: number; observationEndsAt: number; ma
 
 export const outcomeLabels = ['Waiting', 'No', 'Yes', 'Void'];
 
-// Where one question stands between trading and payout. Both the hybrid market page and the conditional pool page read it.
+// Where one question stands between trading and payout. The hybrid market page reads it.
 export function settlementView({ snapshot, closesAt, observationEndsAt, now, format }: { snapshot: TimelineSnapshot | null;
   closesAt: number; observationEndsAt: number; now: number; format: (seconds: number) => string }) {
   const closed = snapshot ? snapshot.marketNow >= snapshot.closesAt : now >= closesAt;

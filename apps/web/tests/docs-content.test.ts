@@ -59,7 +59,7 @@ test('the guide has no em dashes', () => {
   assert.doesNotMatch(both, /—/);
 });
 
-test('the guide explains conditional predictions', () => {
-  for (const text of ['Conditional predictions', 'refunded', 'If a question is Void'])
-    assert.ok(docs.includes(text), `expected "${text}"`);
+test('the guide no longer offers conditional predictions', () => {
+  for (const text of ['Conditional predictions', 'id="conditionals"', 'Open Conditionals', 'Conditional pools'])
+    assert.equal(docs.includes(text), false, `unexpected "${text}"`);
 });

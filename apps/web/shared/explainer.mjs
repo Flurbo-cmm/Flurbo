@@ -91,7 +91,7 @@ export const ARTICLE = {
     { id: 'flurbo', heading: 'How Flurbo applies it', blocks: [
       { p: ['Each Flurbo pool lists a fixed set of related questions and funds one automated market maker that holds a probability for every combination of their answers. ',
         'Single questions and combined predictions over two or three answers, under an AND, OR or exactly-one rule, are all priced from that one distribution, and the What if view reads conditional probabilities directly from it. ',
-        'Conditional predictions are priced the same way and are refunded in full when their If answer does not happen. A share pays 1 test AUSD when its claim is met.'] },
+        'A share pays 1 test AUSD when its claim is met.'] },
       { p: ['The pools Flurbo creates now use a liquidity-sensitive version of the LMSR. Each keeps a commission fixed when it is created, currently 5%, and gets deeper as more shares are outstanding, so early trades move prices more than later trades of the same size. ',
         'The pool is funded before trading opens with its worst-case loss at the starting depth, ', { math: 'b_{0} n ln 2' }, ' by equation 5, and neither the commission nor the growth in depth raises that bound.'] },
       { p: ['The computational limit is handled by restricting what can be quoted. A combined prediction covers at most three answers, and the combinations already bought in a pool decide which new ones it can price. ',
@@ -99,7 +99,7 @@ export const ARTICLE = {
       { p: ['Settlement keeps the same rule of one outcome for every claim. Each market publishes its source, rule and deadlines before trading opens. ',
         'A source reader or a Reality.eth question proposes each answer with a bond, anyone can challenge it, and challenges go to Kleros jurors. ',
         'The final answers settle every claim in the pool at once, and a question that cannot be resolved counts as an even split of Yes and No.'] },
-      { p: ['Flurbo runs as an invite-based preview on Monad testnet, and every asset in it is a test asset with no monetary value. The ', { text: 'guide', href: '/docs' }, ' covers trading, combinations, conditionals and settlement in practical detail.'] },
+      { p: ['Flurbo runs as an invite-based preview on Monad testnet, and every asset in it is a test asset with no monetary value. The ', { text: 'guide', href: '/docs' }, ' covers trading, combinations, What if and settlement in practical detail.'] },
     ] },
     { id: 'limits', heading: 'Limits', blocks: [
       { p: ['A combinatorial market does not create information. It lets traders express what they know about relationships, and its prices are only as good as the trading behind them. ',

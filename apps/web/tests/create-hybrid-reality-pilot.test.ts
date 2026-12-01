@@ -57,7 +57,7 @@ test('templates default to a 7 day report period and accept 1 to 90 days', () =>
     assert.throws(() => createHybridRealityPilot({ ...base, reportPeriod }), /Report period must be 1 to 90 days/);
 });
 
-test('templates accept a close up to 365 days away for long-dated conditional pools', () => {
+test('templates accept a close up to 365 days away for long-dated pools', () => {
   const now = Math.floor(Date.now() / 1000), base = { creator, proposer, relay, origin };
   const rules = (closesAt: number) => [0, 1].map(i => ({ schema: 'flurbo.human-question.v1', eventId: `long-dated-${i}`,
     question: `Will long-dated question ${i} resolve Yes?`, observationEndsAt: closesAt + 14 * 86400 }));

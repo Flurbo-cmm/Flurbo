@@ -1,7 +1,7 @@
 // Public page copy and metadata, shared by the React pages and the server. The server sends the same words in the
 // first HTML response, so crawlers that do not run JavaScript read what visitors read.
 
-export const DEFINITION = 'A combinatorial information market prices many related questions at once from one funded pool. Besides each question on its own, you can trade combinations such as A and B and trade or read conditionals such as B if A, and every price comes from the same joint distribution, so the prices always agree.';
+export const DEFINITION = 'A combinatorial information market prices many related questions at once from one funded pool. Besides each question on its own, you can trade combinations such as A and B and read conditionals such as B if A, and every price comes from the same joint distribution, so the prices always agree.';
 
 // The brand's own public profile, and its founder's site, as linked from the footer and structured data.
 export const PROFILES = { x: 'https://x.com/flurbo_pm' };
@@ -38,7 +38,7 @@ export const DOCS_SECTIONS = [
   ['Get started', [['overview', 'Overview'], ['getting-started', 'Getting started'], ['accounts', 'Account and access'],
     ['metamask', 'MetaMask and wallets'], ['test-funds', 'Test funds']]],
   ['Trade', [['markets', 'Finding markets'], ['market-page', 'Reading a market'], ['trading', 'Buying and selling'],
-    ['combinations', 'Combined predictions'], ['what-if', 'What if'], ['conditionals', 'Conditional predictions'],
+    ['combinations', 'Combined predictions'], ['what-if', 'What if'],
     ['thesis', 'Build your thesis']]],
   ['Settlement', [['settlement', 'Settlement and payouts'], ['disputes', 'Challenges and Kleros'], ['portfolio', 'Portfolio'],
     ['notices', 'Email notices']]],
@@ -75,7 +75,7 @@ export const PAGES = {
   '/': { title: 'Combinatorial information markets | flurbo', index: true, theme: '#14271d',
     description: 'Trade how events affect each other. Flurbo prices every question, combination and what-if from one shared pool, settled through Reality.eth and Kleros.' },
   '/docs': { title: 'Guide to combined predictions and settlement | flurbo', index: true, theme: '#f5f4ec',
-    description: 'How to trade single questions, combinations and conditionals on Flurbo, how one shared pool prices them, and how Reality.eth and Kleros settle results.' },
+    description: 'How to trade single questions and combined predictions on Flurbo, read what-ifs, how one shared pool prices them, and how Reality.eth and Kleros settle results.' },
   '/combinatorial-information-markets': { title: 'Combinatorial information markets: an introduction | flurbo', index: true, theme: '#f5f4ec',
     description: 'What a combinatorial information market is, how one joint distribution prices combinations and conditionals, the LMSR market maker, and how Flurbo uses it.' },
   '/signup': { title: 'Create an account | flurbo', index: true, theme: '#f5f4ec',
@@ -89,7 +89,6 @@ export function pageTitle(location) {
   return /^\/markets\/(?:hybrid\/0x[0-9a-f]{40}\/\d+|[^/]+\/[0-3])\/thesis$/i.test(location) ? 'Build your thesis | flurbo'
     : /^\/markets\/hybrid\/0x[0-9a-f]{40}\/web$/i.test(location) ? 'How questions connect | flurbo'
     : location.startsWith('/markets') ? 'Markets | flurbo'
-    : location === '/conditionals' || location.startsWith('/conditionals/') ? 'Conditional predictions | flurbo'
     : location === '/access' ? 'Your account | flurbo'
     : location === '/fund' ? 'Get test funds | flurbo'
     : location === '/account' ? 'Your account | flurbo'
