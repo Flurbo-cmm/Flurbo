@@ -38,6 +38,7 @@ import { proofCaptureRules, proofCaptureService } from './proof-captures.mjs';
 import { hybridAgentPools } from './hybrid-pool-service.mjs';
 import { conditionalCatalog, conditionalMarketService } from './conditional-market-service.mjs';
 import { periodicTasks } from './scheduler.mjs';
+import { llmsTxt, renderShell, robotsTxt, sitemapXml } from './seo.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -109,13 +110,23 @@ export function productionServer(config, store, staticRoot = dist) {
       const notFound = async (pathname) => {
         if (/\.[a-zA-Z0-9]+$/.test(pathname.split('/').pop() || '')) { res.writeHead(404); res.end('Not found'); return; }
         try {
-          const shell = await readFile(resolve(staticRoot, 'index.html'));
+          const shell = renderShell(await readFile(resolve(staticRoot, 'index.html'), 'utf8'), pathname, config.origin, { notFound: true });
           res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(req.method === 'HEAD' ? undefined : shell);
         } catch { if (!res.headersSent) res.writeHead(404); res.end('Not found'); }
       };
       try {
         const pathname = new URL(req.url, config.origin).pathname;
+        // Crawler files are generated for the configured origin, so every link in them is absolute and current.
+        const crawl = pathname === '/robots.txt' ? ['text/plain', () => robotsTxt(config.origin)]
+          : pathname === '/sitemap.xml' ? ['application/xml; charset=utf-8', async () =>
+            sitemapXml(config.origin, (await stat(resolve(staticRoot, 'index.html'))).mtime.toISOString().slice(0, 10))]
+          : pathname === '/llms.txt' ? ['text/plain; charset=utf-8', () => llmsTxt(config.origin)] : null;
+        if (crawl) {
+          const body = await crawl[1]();
+          res.writeHead(200, { 'Content-Type': crawl[0], 'Cache-Control': 'public, max-age=3600' });
+          res.end(req.method === 'HEAD' ? undefined : body); return;
+        }
         const operatorPage = testingPages.has(pathname);
         if (operatorPage) {
           const session = await store.read(cookieValue(req.headers.cookie, '__Host-flurbo_tools') ?? cookieValue(req.headers.cookie, 'flurbo_tools'), config.origin);
@@ -133,7 +144,8 @@ export function productionServer(config, store, staticRoot = dist) {
         const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json':'application/json', '.svg': 'image/svg+xml', '.png':'image/png', '.pdf':'application/pdf', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain', '.wasm':'application/wasm', '.zkey':'application/octet-stream' }[extname(file)] || 'application/octet-stream';
         const cache=publicationAsset||pathname==='/robots.txt'?'public, max-age=3600':operatorPage || page ? 'no-store' : 'public, max-age=31536000, immutable';
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
-        res.end(req.method === 'HEAD' ? undefined : await readFile(file));
+        // Pages get their own head and, when public, a crawlable copy of their content.
+        res.end(req.method === 'HEAD' ? undefined : page ? renderShell(await readFile(file, 'utf8'), pathname, config.origin) : await readFile(file));
       } catch { if (!res.headersSent) res.writeHead(404); res.end('Not found'); }
     });
   });

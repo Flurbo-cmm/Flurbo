@@ -28,20 +28,9 @@ import walletShot from './docs-media/agent-wallet.png';
 import liveShot from './docs-media/agent-live.png';
 import activityShot from './docs-media/agent-activity.png';
 import './docs.css';
+import { DOCS_FAQ, DOCS_SECTIONS } from '../../shared/site-content.mjs';
 
-const groups: [string, [string, string][]][] = [
-  ['Get started', [['overview', 'Overview'], ['getting-started', 'Getting started'], ['accounts', 'Account and access'],
-    ['metamask', 'MetaMask and wallets'], ['test-funds', 'Test funds']]],
-  ['Trade', [['markets', 'Finding markets'], ['market-page', 'Reading a market'], ['trading', 'Buying and selling'],
-    ['combinations', 'Combined predictions'], ['what-if', 'What if'], ['conditionals', 'Conditional predictions'],
-    ['thesis', 'Build your thesis']]],
-  ['Settlement', [['settlement', 'Settlement and payouts'], ['disputes', 'Challenges and Kleros'], ['portfolio', 'Portfolio'],
-    ['notices', 'Email notices']]],
-  ['For quants', [['pricing', 'How prices behave']]],
-  ['Agents', [['agents', 'Agents and SDKs'], ['first-bot', 'Your first trading bot']]],
-  ['Reference', [['limits', 'Limits and allowances'], ['application-data', 'Your data'], ['help', 'Common questions'],
-    ['preview', 'Preview limitations']]],
-];
+const groups = DOCS_SECTIONS;
 const sections = groups.flatMap(([, items]) => items);
 
 const Shot = ({ name, src, alt, caption }: { name: string; src: string; alt: string; caption: string }) =>
@@ -444,16 +433,8 @@ export default function Docs() {
 
         <section id="help" aria-labelledby="help-title">
           <h2 id="help-title">Common questions</h2>
-          <details><summary>I created an account. Why can't I open the markets?</summary><p>Creating an account and being approved are separate steps. Request access from Your account and verify your email. The team reviews requests and emails you when you are approved, and Your account always shows the current status.</p></details>
-          <details><summary>Why did MetaMask ask me twice for one purchase?</summary><p>The first confirmation allows the pool to spend exactly the purchase's maximum in test AUSD. The second is the purchase. Only the second buys shares.</p></details>
-          <details><summary>I allowed the payment. Where are my shares?</summary><p>Allowing a payment does not buy anything. When it confirms, the purchase review opens in the ticket: confirm that too. If a transaction is pending, wait for it instead of sending another.</p></details>
-          <details><summary>I cancelled in MetaMask, but the page still says waiting.</summary><p>MetaMask closed without telling Flurbo what happened. If you cancelled, choose Nothing was sent in the sheet. If you are not sure, check MetaMask's activity: attach the hash if a transaction is there. See <a href="#trading">If you cancel in MetaMask</a>.</p></details>
-          <details><summary>What is the bar at the bottom of the page?</summary><p>It shows a transaction Flurbo is still tracking, on every page. View opens the market it belongs to.</p></details>
-          <details><summary>Why is there no quote for my combination?</summary><p>Trading may have closed, the pool may not be able to price that combination yet, or the quote could not be read. Try Refresh price. See <a href="#combinations">When a combination has no quote</a>.</p></details>
-          <details><summary>Why do Yes and No add up to more than 1?</summary><p>Each price is the cost of buying one share, including the pool's commission and that share's own price impact. Before impact, Yes and No together cost at most 1 plus the commission. The pool's chances add up to exactly 100%; What if shows them.</p></details>
-          <details><summary>Trading closed. When can I collect?</summary><p>When every question in the pool is final. The Timeline tab shows where each question is. Then collect on the market page with the wallet that holds the shares; Portfolio links you there.</p></details>
-          <details><summary>Why did MetaMask switch to Sepolia?</summary><p>Reality.eth answers and Kleros cases run on Sepolia, so posting an answer, requesting arbitration, submitting evidence or funding an appeal happens there. Trading and collecting stay on Monad testnet.</p></details>
-          <details><summary>Why is profit and loss still loading?</summary><p>Holdings and collected payouts can appear before the full purchase history. The Performance chart waits until the cost of every sold or collected share is known. Retry activity continues the check if needed. A payout total is not a profit total.</p></details>
+          {DOCS_FAQ.map(entry => <details key={entry.question}><summary>{entry.question}</summary><p>{entry.answer.map((part, i) =>
+            typeof part === 'string' ? part : <a key={i} href={part.href}>{part.text}</a>)}</p></details>)}
         </section>
 
         <section id="preview" aria-labelledby="preview-title">

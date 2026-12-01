@@ -22,7 +22,7 @@ test('public docs load directly, navigate by section and fit desktop and mobile 
       await page.setViewportSize({width,height:950});
       await page.goto('https://flurbo.singu.online/docs');
       await page.getByRole('heading',{level:1,name:'Understand the market.'}).waitFor();
-      assert.equal(await page.title(),'Documentation | flurbo');
+      assert.equal(await page.title(),'Guide to combined predictions and settlement | flurbo');
       assert.equal(new URL(page.url()).pathname,'/docs');
       assert.ok(!(await page.locator('main').innerText()).includes('\u2014'));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
