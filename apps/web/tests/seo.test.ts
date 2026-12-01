@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { DEFINITION, DOCS_FAQ, DOCS_INTRO, DOCS_SECTIONS, LANDING, PAGES, PROOF, faqText, pageTitle } from '../shared/site-content.mjs';
+import { DEFINITION, DOCS_FAQ, DOCS_INTRO, DOCS_SECTIONS, FOUNDER, LANDING, PAGES, PROFILES, PROOF, faqText, pageTitle } from '../shared/site-content.mjs';
 import { APP_ROUTES, llmsTxt, renderShell, robotsTxt, sitemapXml } from '../server/seo.mjs';
 import { EXAMPLE } from '../src/landing/example-market.ts';
 
@@ -116,4 +116,16 @@ test('robots, sitemap and llms.txt point crawlers at the public pages only', () 
   assert.ok(llms.includes(DEFINITION));
   assert.ok(llms.includes(`${origin}/docs`) && llms.includes(`${origin}/signup`));
   assert.match(llms, /testnet/i);
+});
+
+test('the brand entity names its X profile and its founder', () => {
+  assert.deepEqual(PROFILES, { x: 'https://x.com/flurbo_pm' });
+  assert.deepEqual(FOUNDER, { name: 'Anany Rai', url: 'https://singu.online' });
+  for (const path of ['/', '/docs', '/signup']) {
+    const org = nodes(renderShell(shell, path, origin)).find(n => n['@type'] === 'Organization');
+    assert.deepEqual(org.sameAs, [PROFILES.x], path);
+    assert.deepEqual(org.founder, { '@type': 'Person', name: FOUNDER.name, url: FOUNDER.url }, path);
+  }
+  const llms = llmsTxt(origin);
+  assert.ok(llms.includes(PROFILES.x) && llms.includes(FOUNDER.url));
 });
