@@ -74,3 +74,9 @@
   .footer-note { text-align: right; }
 }
 .site-footer.compact .site-footer-inner { padding-block: var(--s-5) var(--s-6); }
+
+/* The guide as served before the app loads: readable plain text for crawlers and the first paint. */
+.docs-static { max-width: var(--w-prose); margin: 0 auto; padding: var(--s-10) var(--gutter) var(--s-16); }
+.docs-static h1 { font-family: var(--font-display); font-weight: 400; font-kerning: none; font-size: var(--text-title); line-height: 1.05; }
+.docs-static h2 { margin-top: var(--s-6); font-size: var(--text-h2); }
+.docs-static p, .docs-static li, .docs-static details { margin-top: var(--s-2); }

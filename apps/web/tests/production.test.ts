@@ -166,6 +166,17 @@ test('hosted HTTP serves guarded SPA routes, secure login and MetaMask-only subm
     assert.equal(robots.headers['content-type'],'text/plain');
     assert.equal(robots.headers['cache-control'],'public, max-age=3600');
     assert.match(robots.text,/Disallow: \/markets/);
+    // Crawler files are generated for the configured origin, not read from the build output.
+    assert.match(robots.text,/^Disallow: \/conditionals$/m);
+    assert.ok(robots.text.includes(`Sitemap: ${origin}/sitemap.xml`));
+    const sitemap=await request('/sitemap.xml');
+    assert.equal(sitemap.status,200);
+    assert.equal(sitemap.headers['content-type'],'application/xml; charset=utf-8');
+    assert.ok(sitemap.text.includes(`<loc>${origin}/docs</loc>`));
+    const llms=await request('/llms.txt');
+    assert.equal(llms.status,200);
+    assert.equal(llms.headers['content-type'],'text/plain; charset=utf-8');
+    assert.match(llms.text,/^# Flurbo$/m);
     assert.equal((await request('/technical_litepaper.pdf.exe')).status,404);
     assert.equal((await request('/brand/not-public.png')).status,404);
     assert.equal((await request('/brand/../index.html')).status,404);

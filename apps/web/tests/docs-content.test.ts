@@ -6,6 +6,8 @@ const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
 const docs = await read('../src/pages/Docs.tsx');
 const guide = await read('../src/pages/FirstBotGuide.tsx');
 const both = docs + guide;
+// The contents list lives in the shared site copy, which the server also sends to crawlers.
+const content = await read('../shared/site-content.mjs');
 const sectionIds = [...both.matchAll(/<section id="([a-z0-9-]+)"/g)].map(match => match[1]);
 
 test('every section the app links to exists on the docs page', async () => {
@@ -19,7 +21,7 @@ test('every section the app links to exists on the docs page', async () => {
 });
 
 test('the contents list and the sections match one to one', () => {
-  const listed = [...docs.matchAll(/\['([a-z0-9-]+)', '[^']+'(?:, '[^']+')?\]/g)].map(match => match[1]);
+  const listed = [...content.matchAll(/\['([a-z0-9-]+)', '[^']+'(?:, '[^']+')?\]/g)].map(match => match[1]);
   assert.deepEqual([...listed].sort(), [...sectionIds].sort());
   assert.equal(new Set(sectionIds).size, sectionIds.length);
 });

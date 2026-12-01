@@ -15,6 +15,7 @@ import { useLoadGate } from './loading/gates';
 import { rememberReturnPath } from './return-path';
 import { preloadRoutes, useRoutePage, type RouteKey } from './routes';
 import { COMPANY_HOSTS } from './auth/policy';
+import { pageTitle } from '../shared/site-content.mjs';
 
 export const brand = "flurbo";
 
@@ -207,24 +208,6 @@ function LegacyOracleRoute() {
   const [location] = useLocation();
   const id = location.match(/^\/oracle\/([a-z0-9-]{1,64})$/)?.[1];
   return <Redirect to={id ? `/markets/oracle/${id}` : '/markets'} replace />;
-}
-
-function pageTitle(location: string) {
-  return location === "/login" ? "Sign in | flurbo"
-    : location === "/signup" ? "Create an account | flurbo"
-    : /^\/markets\/(?:hybrid\/0x[0-9a-f]{40}\/\d+|[^/]+\/[0-3])\/thesis$/i.test(location) ? "Build your thesis | flurbo"
-    : /^\/markets\/hybrid\/0x[0-9a-f]{40}\/web$/i.test(location) ? "How questions connect | flurbo"
-    : location.startsWith("/markets") ? "Markets | flurbo"
-    : location === "/conditionals" || location.startsWith("/conditionals/") ? "Conditional predictions | flurbo"
-    : location === "/access" ? "Your account | flurbo"
-    : location === "/fund" ? "Get test funds | flurbo"
-    : location === "/docs" ? "Documentation | flurbo"
-    : location === "/account" ? "Your account | flurbo"
-    : location === "/portfolio" ? "Your portfolio | flurbo"
-    : location.startsWith("/agents") ? "Agents | flurbo"
-    : location === "/events" ? "Real events | flurbo"
-    : location === "/metrics" ? "Metrics | flurbo"
-    : location === "/" ? "flurbo | combine what you know" : "Page not found | flurbo";
 }
 
 export default function App() {

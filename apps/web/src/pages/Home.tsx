@@ -9,6 +9,7 @@ import {IVORY} from '../components/BrandLogo';
 import {drawHalftone} from '../halftone';
 import JointHero from '../landing/JointHero';
 import {EXAMPLE} from '../landing/example-market';
+import {LANDING} from '../../shared/site-content.mjs';
 
 // The loader's halftone of the logo rings, fixed behind the whole page so every section shares one ground.
 function Halftone(){
@@ -38,24 +39,22 @@ export default function Home(){
   return <main id="main" tabIndex={-1} className="home">
     <Halftone/>
     <JointHero id="the-idea">
-      <h1 id="hero-title">Combinatorial information markets.</h1>
-      <p className="home-lede">Trade how events affect each other. One pool prices every question, every combination and every what-if.</p>
+      <h1 id="hero-title">{LANDING.title}</h1>
+      <p className="home-lede">{LANDING.lede}</p>
       <div className="home-actions">{primary()}<Link href="/docs#pricing" className="text-link">Fund a pool</Link></div>
     </JointHero>
 
     <section className="home-ways home-band" id="ways-in" aria-labelledby="ways-title">
-      <h2 id="ways-title">One pool, three ways in.</h2>
+      <h2 id="ways-title">{LANDING.waysTitle}</h2>
       <ul>
-        <li><Link href={destination}><strong>Trade outcomes</strong><span>Buy one answer, two answers together, or see how one answer moves another before you buy.</span><Arrow/></Link></li>
-        <li><Link href="/docs#pricing"><strong>Fund a pool</strong><span>Put up the questions your team needs answered. One funded pool prices all of them and how they connect.</span><Arrow/></Link></li>
-        <li><Link href="/docs#agents"><strong>Run an agent</strong><span>Point an agent at a pool with the SDK in TypeScript, Python, Rust or C++. It starts in paper mode.</span><Arrow/></Link></li>
+        {LANDING.ways.map((way,i)=><li key={way.title}><Link href={[destination,'/docs#pricing','/docs#agents'][i]}><strong>{way.title}</strong><span>{way.text}</span><Arrow/></Link></li>)}
       </ul>
     </section>
 
     <section className="home-proof home-band" id="how-it-works" aria-labelledby="proof-title">
       <div>
-        <h2 id="proof-title">Every price has a public record.</h2>
-        <p>Rules and sources are fixed before trading opens. Answers are posted on Reality.eth with a bond, and any challenge goes to Kleros jurors.</p>
+        <h2 id="proof-title">{LANDING.proof.title}</h2>
+        <p>{LANDING.proof.text}</p>
       </div>
       <dl>
         <div><dt>A live pool on Monad testnet</dt><dd><a className="home-record" href={`https://testnet.monadscan.com/address/${EXAMPLE.proofPool}`} target="_blank" rel="noreferrer">{short(EXAMPLE.proofPool)}</a></dd></div>
@@ -65,7 +64,7 @@ export default function Home(){
     </section>
 
     <section className="home-close home-band" aria-labelledby="close-title">
-      <h2 id="close-title">See how your questions connect.</h2>
+      <h2 id="close-title">{LANDING.close}</h2>
       {primary()}
       <VisitorStatus access={access}/>
     </section>

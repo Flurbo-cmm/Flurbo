@@ -1,3 +1,5 @@
+import {PROOF} from '../../shared/site-content.mjs';
+
 // Illustrative numbers for the landing example. The proof links point at a real, live pool.
 export const EXAMPLE={
   a:'Exchange supports the upgrade',
@@ -5,8 +7,8 @@ export const EXAMPLE={
   pA:0.40,
   pB:0.30,
   pAB:0.22,
-  proofPool:'0x0fc7a9634f52DD5bF91c252587f912d5e121d528',
-  proofQuestionTx:'0xcdd6ab390a4ef93ae12f32ee1ddb0b27b6adc979d5bb2775236913a982107862',
+  proofPool:PROOF.pool,
+  proofQuestionTx:PROOF.questionTx,
 } as const;
 export type Assumption='none'|'yes'|'no';
 
