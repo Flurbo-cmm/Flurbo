@@ -25,6 +25,12 @@ typography:
     fontWeight: 400
     lineHeight: 1.04
     letterSpacing: "0"
+  display-landing:
+    fontFamily: "Geist Pixel, Plex Mono Fallback, ui-monospace, monospace"
+    fontSize: "clamp(32px, 4.6vw + 8px, 76px)"
+    fontWeight: 400
+    lineHeight: 1
+    letterSpacing: "0"
   headline:
     fontFamily: "Geist Pixel, Plex Mono Fallback, ui-monospace, monospace"
     fontSize: "clamp(30px, 3.4vw, 44px)"
@@ -96,6 +102,11 @@ components:
   button-primary-hover:
     backgroundColor: "{colors.forest-ink-soft}"
     textColor: "{colors.paper}"
+  button-primary-on-forest:
+    backgroundColor: "{colors.highlighter-lime}"
+    textColor: "{colors.forest-ink}"
+    rounded: "{rounded.control}"
+    height: "48px"
   button-secondary:
     backgroundColor: "transparent"
     textColor: "{colors.forest-ink}"
@@ -141,7 +152,9 @@ components:
 
 A quiet printed-markets page: ivory paper, forest ink and one lime highlighter. Prices read like a stock table in a newspaper, in monospace tabular figures that never shift as they update. Groups are separated by hairline rules rather than boxes; only things a member acts on (tiles, the ticket, sheets) are framed. Corners stay nearly square. The product is an information market, so the page stays calm and exact: no celebration, no urgency, no gaming language, and every number is shown with its unit or its exact value one hover away.
 
-The one loud moment is typographic. Headlines on the landing page and page titles are set in a pixel display face, which reads as printed type at a distance and as the market's own instrument up close. The landing hero carries a halftone of the logo's contour rings behind the example market; the loader uses the same tone on its panels. Everywhere else the paper carries only a faint static grain.
+The one loud moment is typographic. Headlines and page titles are set in a pixel display face, which reads as printed type at a distance and as the market's own instrument up close. The loader carries a halftone of the logo's contour rings on its forest panels. Everywhere else the paper carries only a faint static grain.
+
+The landing page is the one exception to the paper: it is the loader's world held open. The whole page sits on forest ink with the ring halftone fixed behind it, and a contour landscape shows two questions merging into one price (see Landing page).
 
 Motion answers the member's actions: a sheet entering, a tab or option block sliding, a price digit rolling with a single lime flash. Nothing loops for attention, and every motion stops under reduced motion.
 
@@ -158,7 +171,7 @@ A paper-and-ink palette with a single fluorescent accent that marks state, never
 
 ### Primary
 - **Forest Ink** (#14271d): text, primary buttons, the selection block, outlines of interactive surfaces, and the inverse panels of the loader and code blocks.
-- **Highlighter Lime** (#d9f76d): the current state. The Open status fill, the square inside a chosen option, the counted cells of a joint grid, the latest point of a price chart, the one-time flash when a price moves, the lime squares on callout lines. Never a button fill for a primary action and never large areas.
+- **Highlighter Lime** (#d9f76d): the current state. The Open status fill, the square inside a chosen option, the counted cells of a joint grid, the latest point of a price chart, the one-time flash when a price moves, the lime squares on callout lines. Never a large area, and never a button fill on paper; on the landing page's forest ground it is the primary action's fill (see The Lime on Forest Rule).
 
 ### Neutral
 - **Paper** (#f5f4ec): the page.
@@ -186,7 +199,8 @@ A paper-and-ink palette with a single fluorescent accent that marks state, never
 **Character:** A pixel face for the few words that should feel printed by the instrument itself, a plain grotesk for reading, and a tabular mono for every figure, so numbers line up in columns and never jitter.
 
 ### Hierarchy
-- **Display** (400, clamp(40px, 4.3vw, 62px), 1.04): the landing headline only; at most two lines.
+- **Display Landing** (400, clamp(32px, 4.6vw + 8px, 76px), 1): the landing headline only, in ivory on forest; two lines on desktop, up to three on phones (clamp(32px, 10.5vw, 56px) below 900px).
+- **Display** (400, clamp(40px, 4.3vw, 62px), 1.04): kept for large display moments on paper; at most two lines.
 - **Headline** (400, clamp(30px, 3.4vw, 44px), 1.05): page titles and landing section titles, in the pixel face. Used only at 28px and above.
 - **Title** (500, clamp(24px, 2.6vw, 32px), 1.12): the market question on its page; up to three lines with the full text in its tooltip.
 - **Subtitle** (600, 18px, 1.25): section headings inside pages.
@@ -216,7 +230,6 @@ Flat by default. Depth comes from tone (raised and sunken paper) and from ink ou
 
 ### Shadow Vocabulary
 - **Popover** (`0 8px 24px rgba(20, 39, 29, 0.12), 0 1px 2px rgba(20, 39, 29, 0.08)`): the pending transaction dock.
-- **Specimen** (`0 1px 0 #14271d, 0 18px 40px rgba(20, 39, 29, 0.10)`): the landing example market only, lifted off the halftone like a printed card.
 - **Sheet** (`0 24px 48px rgba(20, 39, 29, 0.18), 0 2px 6px rgba(20, 39, 29, 0.10)`): the modal transaction sheet over a dimmed forest backdrop.
 
 ### Named Rules
@@ -272,7 +285,45 @@ Nearly square. Tags have 2px corners; controls and tiles 4px; panels and sheets 
 - **Focus:** ink outline with the lime ring.
 
 ### Linked questions callout
-Hairline lines with lime squares connect a question to the outcomes it is priced from, as on an engraved banknote: on the market page's Linked tab, on the board when hovering a pool, and in the landing example. The combination slip in the ticket uses the same leader and joint square.
+Hairline lines with lime squares connect a question to the outcomes it is priced from, as on an engraved banknote: on the market page's Linked tab and on the board when hovering a pool. The combination slip in the ticket uses the same leader and joint square. The landing hero uses the same idea on canvas: hairline leaders from a summit or the joint peak to a small block of mono figures.
+
+## Landing page
+
+**Creative note: "Two become one."** The home page (`/`) shows what the product does before it explains it: two questions rise as hills on one contour landscape, glide together and fuse into one joint peak, and an assumption cuts the peak open to show how one answer moves the other.
+
+### Ground
+- Forest ink on every part of the page: header, phone menu, sections, footer, and the page behind them (overscroll and scrollbar gutter). Ivory text, muted ivory (#babfb6) for supporting text, ivory rules at 18%.
+- The loader's halftone of the logo rings, ivory at 7.5% opacity, is fixed behind the whole page so every section shares one ground. Its rings centre behind the model.
+- Logos in the header and footer switch to the ivory version on this page only.
+
+### Hero landscape
+- **One surface.** Each question is a hill on one height field; every line is a height line of that surface, drawn with marching squares. Lines never cross or stack.
+- **Lines.** 15 levels, see-through ivory, no fills and no glows. Three heavier levels (1.5px at 90%) echo the logo's three rings; the rest are 1px at 22 to 62% opacity, rising with height. A more likely question is a taller hill with more rings.
+- **Cycle.** For each example: the two hills rise from flat, hold with their question callouts, spiral together and fuse into one off-centre joint peak (smootherstep over 2.6 to 3.3s), show the joint price, cut open to show the "if", then subside flat before the next pair rises. About 12 seconds per example.
+- **Variety.** Each example's path is seeded: the direction of approach, the spiral's direction and size, the hill shapes, the merge length and the final pose. Each settled peak turns at least about 115 degrees from the last, so back-to-back merges never look alike.
+- **Cut.** The If view keeps the near half of the peak and draws the surface's profile along the cut in lime, hatched down to its base.
+- **Camera.** Perspective at a 0.92 rad tilt with a slow idle turn; dragging turns the landscape. On desktop the model sits right of centre (66 to 70% across, 38% down) and stays above the headline; below 900px it sits in its own 52vh band between the copy and the controls.
+
+### Hero figures and controls
+- **Callouts** are hairline leaders to small blocks of Plex Mono figures: 12px muted labels and 26px prices. A leader always ends at its block, never through it. Single-question summits are ivory beads; the joint peak is the one lime bead, with a lime leader and lime price.
+- **Joint callout:** "A and B together", the joint price, and "if unrelated" with the product of the two chances. **If callout:** the condition, the other question, its new chance in lime, and "was" with the old chance.
+- **Controls** sit bottom right: a segmented Market view / If control that relabels for each example (choosing it stops the cycle on that example, merged), and a quiet Next example text button with an arrow. Under them, one mono caption: illustrative example pools, not live prices, Monad testnet, test AUSD.
+- **No audience labels** on screen. The examples carry the audiences themselves (a treasury vote, a launch, rates, crypto, an election, a final).
+
+### Below the hero
+- **Ways in:** one typographic list with hairline rows (title, one sentence, arrow); hovering a row indents it slightly and turns its arrow lime.
+- **Proof:** a statement on the left; on the right, hairline rows holding the real records: the pool address and the question transaction as truncated mono figures linking to their explorers.
+- **Close:** a pixel headline that never outranks the hero's, the primary action, and the access status card in ivory outline on forest.
+
+### Motion
+One authored cycle; nothing else loops. The hero draws only while on screen and in a visible tab. Under reduced motion it shows one merged example without turning, and Next example steps instantly.
+
+### Named Rules
+**The Forest Ground Rule.** The landing is forest from header to footer. No section returns to paper.
+
+**The Lime on Forest Rule.** On the forest ground lime marks the joint peak, the cut and the primary action. An ink button would vanish there, so the primary action (and the header's) takes a lime fill with ink text. Every other page keeps ink primary buttons.
+
+**The One Surface Rule.** Hero lines are height lines of one surface. Never draw the questions as separate stacked shapes that cross.
 
 ## Do's and Don'ts
 
@@ -287,4 +338,4 @@ Hairline lines with lime squares connect a question to the outcomes it is priced
 - **Don't** let any page scroll sideways.
 - **Don't** use rounded pills, gradients or decorative shadows.
 - **Don't** use gaming or gambling vocabulary, celebration, or urgency cues.
-- **Don't** use lime as a large fill or as the color of a primary action.
+- **Don't** use lime as a large fill, or as the color of a primary action on paper (the landing's forest ground is the one exception).

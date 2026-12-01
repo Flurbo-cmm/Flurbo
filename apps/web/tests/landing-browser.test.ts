@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { EXAMPLE } from '../src/landing/example-market.ts';
 
-// Section 12.2: the landing hero fits the first viewport, the example market answers "Assume B", and the proof
-// links point at the real pool. The page asks the API only who is signed in and whether access is open.
+// The dark landing: the hero fits the first viewport, the example pools cycle and answer "If", the proof links
+// point at the real pool, and the page asks the API only who is signed in and whether access is open.
 const skip = !process.env.FLURBO_TEST_PLAYWRIGHT;
 const ALLOWED = new Set(['/api/auth/session', '/api/account/access', '/api/preview']);
 const inside = async (page: any, locator: any) => {
@@ -13,7 +13,7 @@ const inside = async (page: any, locator: any) => {
   return !!box && box.y >= 0 && box.x >= 0 && box.y + box.height <= size.height && box.x + box.width <= size.width;
 };
 
-test('landing hero, example market, proof links and anchors work on desktop and mobile without extra API reads', { skip }, async () => {
+test('landing hero, example pools, proof links and anchors work on desktop and mobile without extra API reads', { skip }, async () => {
   const { chromium } = await import(pathToFileURL(process.env.FLURBO_TEST_PLAYWRIGHT!).href);
   const browser = await chromium.launch({ headless: true, executablePath: process.env.FLURBO_TEST_BROWSER });
   try {
@@ -30,38 +30,34 @@ test('landing hero, example market, proof links and anchors work on desktop and 
         return route.fulfill({ body: await readFile(new URL('../dist/' + file, import.meta.url)), contentType: file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : 'text/html' });
       });
       await page.goto('https://flurbo.singu.online/');
-      const heading = page.getByRole('heading', { level: 1, name: 'Price how events connect.' });
+      const heading = page.getByRole('heading', { level: 1, name: 'Combinatorial information markets.' });
       await heading.waitFor();
-      const lede = page.getByText('Trade single questions or linked outcomes from one shared pool. Every price, rule and result is public.', { exact: true });
+      const lede = page.getByText('Trade how events affect each other. One pool prices every question, every combination and every what-if.', { exact: true });
       const cta = page.getByRole('main').getByRole('link', { name: 'Get early access', exact: true }).first();
-      const demo = page.getByRole('region', { name: 'Example market. Illustrative numbers.' });
-      await demo.waitFor();
+      const hero = page.getByRole('img', { name: /^Example pool\./ });
+      await hero.waitFor();
       await page.waitForTimeout(300);
       for (const [name, locator] of [['headline', heading], ['subtext', lede], ['call to action', cta]] as const)
         assert.ok(await inside(page, locator), `${viewport.width}: ${name} is in the first viewport`);
       assert.equal(await cta.getAttribute('href'), '/signup');
-      if (viewport.width >= 1024) assert.ok(await inside(page, demo), 'the whole example sits beside the headline');
-      else assert.ok(((await demo.boundingBox())?.y ?? Infinity) < viewport.height, 'the example starts in the first viewport');
+      assert.ok(((await hero.boundingBox())?.y ?? Infinity) < viewport.height, 'the example starts in the first viewport');
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.app-shell')!).backgroundColor), 'rgb(20, 39, 29)', 'the whole page is dark');
 
-      const readout = demo.getByRole('status');
-      await demo.getByRole('button', { name: 'Goes live', exact: true }).click();
-      assert.match(await readout.innerText(), /73\.3%/);
-      await demo.getByRole('button', { name: 'Doesn’t go live', exact: true }).click();
-      assert.match(await readout.innerText(), /25\.7%/);
-      await demo.getByRole('button', { name: 'No assumption', exact: true }).click();
-      assert.match(await readout.innerText(), /40(\.0)?%/);
+      const assume = page.getByRole('button', { name: /^If / });
+      const first = await assume.innerText();
+      await page.getByRole('button', { name: 'Next example', exact: true }).click();
+      assert.notEqual(await assume.innerText(), first, 'the If toggle follows the example');
+      assert.match(await hero.getAttribute('aria-label') ?? '', /^Example pool\./);
+      await assume.click();
+      assert.equal(await assume.getAttribute('aria-pressed'), 'true');
+      await page.getByRole('button', { name: 'Market view', exact: true }).click();
+      assert.equal(await assume.getAttribute('aria-pressed'), 'false');
 
-      const proof = page.getByRole('button', { name: 'Show the proof', exact: true });
-      assert.equal(await proof.getAttribute('aria-expanded'), 'false');
-      await proof.click();
-      const panel = page.getByRole('region', { name: 'Proof for the example market' });
-      await panel.waitFor();
-      const hrefs: string[] = await panel.getByRole('link').evaluateAll((links: HTMLAnchorElement[]) => links.map(link => link.href.toLowerCase()));
+      const hrefs: string[] = await page.locator('#how-it-works a').evaluateAll((links: HTMLAnchorElement[]) => links.map(link => link.href.toLowerCase()));
       assert.ok(hrefs.some(href => href.includes(EXAMPLE.proofPool.toLowerCase())), 'a proof link opens the live pool');
       assert.ok(hrefs.some(href => href.includes(EXAMPLE.proofQuestionTx.toLowerCase())), 'a proof link opens the Reality.eth question');
 
-      for (const id of ['the-idea', 'how-it-works', 'faq']) assert.equal(await page.locator('#' + id).count(), 1, `#${id} exists`);
-      assert.equal(await page.locator('details', { has: page.locator('summary') }).filter({ hasText: 'How do I get access?' }).count(), 1);
+      for (const id of ['the-idea', 'how-it-works']) assert.equal(await page.locator('#' + id).count(), 1, `#${id} exists`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal scroll');
       assert.deepEqual([...new Set(api)].filter(path => !ALLOWED.has(path)), [], 'only the session and access checks are read');
       assert.deepEqual(errors, []);
