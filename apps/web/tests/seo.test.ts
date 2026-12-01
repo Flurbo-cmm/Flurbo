@@ -15,7 +15,7 @@ const nodes = (html: string) => jsonLd(html)['@graph'] as any[];
 const root = (html: string) => attr(html, /<div id="root">([\s\S]*?)<\/div>\s*<noscript>/) ?? '';
 
 test('each indexable page has its own title and description within search limits', () => {
-  assert.deepEqual(indexable.map(([path]) => path).sort(), ['/', '/docs', '/signup']);
+  assert.deepEqual(indexable.map(([path]) => path).sort(), ['/', '/combinatorial-information-markets', '/docs', '/signup']);
   for (const [path, page] of indexable) {
     assert.ok(page.title.length >= 20 && page.title.length <= 60, `${path} title is ${page.title.length} chars`);
     assert.ok(page.description.length >= 120 && page.description.length <= 160, `${path} description is ${page.description.length} chars`);

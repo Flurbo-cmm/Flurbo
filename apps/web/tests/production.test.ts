@@ -173,6 +173,9 @@ test('hosted HTTP serves guarded SPA routes, secure login and MetaMask-only subm
     assert.equal(sitemap.status,200);
     assert.equal(sitemap.headers['content-type'],'application/xml; charset=utf-8');
     assert.ok(sitemap.text.includes(`<loc>${origin}/docs</loc>`));
+    const explainer=await request('/combinatorial-information-markets');
+    assert.equal(explainer.status,200);
+    assert.equal(explainer.headers['content-type'],'text/html; charset=utf-8');
     const llms=await request('/llms.txt');
     assert.equal(llms.status,200);
     assert.equal(llms.headers['content-type'],'text/plain; charset=utf-8');

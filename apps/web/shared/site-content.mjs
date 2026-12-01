@@ -76,6 +76,8 @@ export const PAGES = {
     description: 'Trade how events affect each other. Flurbo prices every question, combination and what-if from one shared pool, settled through Reality.eth and Kleros.' },
   '/docs': { title: 'Guide to combined predictions and settlement | flurbo', index: true, theme: '#f5f4ec',
     description: 'How to trade single questions, combinations and conditionals on Flurbo, how one shared pool prices them, and how Reality.eth and Kleros settle results.' },
+  '/combinatorial-information-markets': { title: 'Combinatorial information markets: an introduction | flurbo', index: true, theme: '#f5f4ec',
+    description: 'What a combinatorial information market is, how one joint distribution prices combinations and conditionals, the LMSR market maker, and how Flurbo uses it.' },
   '/signup': { title: 'Create an account | flurbo', index: true, theme: '#f5f4ec',
     description: 'Create a passkey account to request access to the invite-based Flurbo preview: combinatorial information markets on Monad testnet, with test assets only.' },
   '/login': { title: 'Sign in | flurbo', index: false, theme: '#f5f4ec',
