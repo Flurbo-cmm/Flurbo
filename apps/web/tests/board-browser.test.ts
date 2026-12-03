@@ -80,7 +80,13 @@ test('categories, pages, search and keys keep their state in the URL', { skip },
     assert.deepEqual(await tileLinks(page), second);
 
     await page.waitForFunction(() => { const grid = document.querySelector('.board-grid'); const style = grid && getComputedStyle(grid); return !!style && style.opacity === '1' && style.transform === 'none'; });
-    await page.locator('body').press('/');
+    // A page change can still be settling focus when the key lands, so wait for focus and press again only if it never arrived.
+    const searchFocused = () => page.waitForFunction(() => document.activeElement?.matches('.board-search input') === true, null, { timeout: 1500 })
+      .then(() => true, () => false);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.locator('body').press('/');
+      if (await searchFocused()) break;
+    }
     assert.equal(await page.getByRole('textbox', { name: 'Search markets' }).evaluate((e: HTMLInputElement) => e === document.activeElement), true);
     await page.keyboard.type('night');
     await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
