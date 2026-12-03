@@ -37,6 +37,7 @@ import { hybridMarketService } from './hybrid-market-service.mjs';
 import { proofCaptureRules, proofCaptureService } from './proof-captures.mjs';
 import { hybridAgentPools } from './hybrid-pool-service.mjs';
 import { periodicTasks } from './scheduler.mjs';
+import { rpcMeter } from './rpc-meter.mjs';
 import { llmsTxt, renderShell, robotsTxt, sitemapXml } from './seo.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -66,10 +67,11 @@ export function productionServer(config, store, staticRoot = dist) {
     learningDashboardUrl: config.learningDashboardUrl, agentPools: config.agentPools, evidence: config.evidenceArchive, settlementPackets:config.settlementPackets, starter:config.starter, funding:config.fundingAlerts, oracle:config.oracle, oracleEvidenceStore:config.oracleEvidence, hybridNotices:config.hybridNotices, hybrid:config.hybrid, hybridPortfolio:config.hybridPortfolio, proofCaptures:config.proofCaptures });
   config.metrics = api.metrics;
   config.notices = api.notices;
-  return createServer({ requestTimeout: 30_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, async (req, res) => {
+  const handle = async (req, res) => {
     for (const [key, value] of Object.entries(security)) res.setHeader(key, value);
     // Liveness only. This deliberately does not claim contracts or RPC are ready.
-    if (req.url === '/healthz' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(publicStatus({ service: 'flurbo', chain_state: 'not_checked', learning_comparison: config.learningReport ? 'ready' : config.learningStatus || 'unavailable', learning_pool: config.learningPool ? 'configured' : 'unavailable', learning_model: config.learningModelStatus || 'unavailable', scheduler: config.scheduler ? config.scheduler.status() : 'disabled', settlement_bot: config.scheduler ? config.scheduler.status() : 'disabled', agent_pools: config.agentPools ? { configured: config.agentPools.services.size, pending: config.agentPools.pending() } : null, oracle_answerer: config.oracleAnswerer ? config.oracleAnswerer.status() : 'disabled', oracle_relay: config.oracleRelay ? config.oracleRelay.status() : 'disabled', hybrid_settlement: config.hybridSettlement ? config.hybridSettlement.status() : 'disabled', hybrid_arbitration: config.hybridArbitration ? config.hybridArbitration.status() : 'disabled', hybrid_court: config.hybridCourt ? config.hybridCourt.status() : 'disabled', hybrid_alerts: config.hybridAlerts ? config.hybridAlerts.status() : 'disabled', proof_captures: config.proofCaptures ? `enabled (${config.proofCaptures.size} rules)` : 'disabled' }))); return; }
+    if (req.url === '/healthz' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(publicStatus({ service: 'flurbo', chain_state: 'not_checked', learning_comparison: config.learningReport ? 'ready' : config.learningStatus || 'unavailable', learning_pool: config.learningPool ? 'configured' : 'unavailable', learning_model: config.learningModelStatus || 'unavailable', scheduler: config.scheduler ? config.scheduler.status() : 'disabled', settlement_bot: config.scheduler ? config.scheduler.status() : 'disabled', agent_pools: config.agentPools ? { configured: config.agentPools.services.size, pending: config.agentPools.pending() } : null, oracle_answerer: config.oracleAnswerer ? config.oracleAnswerer.status() : 'disabled', oracle_relay: config.oracleRelay ? config.oracleRelay.status() : 'disabled', hybrid_settlement: config.hybridSettlement ? config.hybridSettlement.status() : 'disabled', hybrid_arbitration: config.hybridArbitration ? config.hybridArbitration.status() : 'disabled', hybrid_court: config.hybridCourt ? config.hybridCourt.status() : 'disabled', hybrid_alerts: config.hybridAlerts ? config.hybridAlerts.status() : 'disabled', proof_captures: config.proofCaptures ? `enabled (${config.proofCaptures.size} rules)` : 'disabled',
+      ...(config.rpcMeter ? { rpc_usage: config.rpcMeter.snapshot() } : {}) }))); return; }
     if (legacyHosts.has(req.headers.host)) {
       if (!req.url || req.url.length > 4096) { res.writeHead(414); res.end(); return; }
       const path = req.url.split('?')[0], read = ['GET', 'HEAD'].includes(req.method);
@@ -141,7 +143,17 @@ export function productionServer(config, store, staticRoot = dist) {
         res.end(req.method === 'HEAD' ? undefined : page ? renderShell(await readFile(file, 'utf8'), pathname, config.origin) : await readFile(file));
       } catch { if (!res.headersSent) res.writeHead(404); res.end('Not found'); }
     });
-  });
+  };
+  // Each request runs under a short route label so the RPC meter can say which pages and APIs spend the quota.
+  return createServer({ requestTimeout: 30_000, headersTimeout: 10_000, maxHeaderSize: 16_384 },
+    (req, res) => config.rpcMeter ? config.rpcMeter.run(routeLabel(req.url), () => handle(req, res)) : handle(req, res));
+}
+
+function routeLabel(url = '/') {
+  const path = url.split('?')[0];
+  if (path === '/healthz') return 'web:/healthz';
+  const api = path.match(/^\/api\/([a-z]+)/);
+  return api ? `web:/api/${api[1]}` : 'web:page';
 }
 
 const companyFactories = { oracleCatalog, oracleClients, oracleEvidence, oracleService, oracleAnswerWorker, oracleRelayWorker,
@@ -231,6 +243,12 @@ export async function companyMarkets({ config, store, settlementStores, readConf
 
 async function main() {
   const config = hostedConfig();
+  // Estimated RPC spend per caller (rpc-meter.mjs), on /healthz and in an hourly log line. Installed before any
+  // client is built, so every chain request made through fetch is counted under its worker or route label.
+  const meter = config.rpcMeter = rpcMeter({ chains: { 'monad-public': 'https://testnet-rpc.monad.xyz', monad: config.rpcUrl,
+    sepolia: process.env.FLURBO_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com' } });
+  globalThis.fetch = meter.wrapFetch(globalThis.fetch.bind(globalThis));
+  setInterval(() => console.log(meter.line()), 3_600_000).unref();
   const companySite = COMPANY_ORIGINS.has(config.origin);
   config.envioGraphqlUrl = process.env.FLURBO_ENVIO_GRAPHQL_URL || null;
   // Which forwarded header carries the visitor address for per-client rate limits (client-address.mjs).
@@ -318,12 +336,13 @@ async function main() {
   }
   const server = productionServer(config, store);
   server.listen(config.port, '0.0.0.0', () => console.log('Flurbo server ready; public trading requires a verified deployment manifest'));
-  config.oracleAnswerer?.start();
-  config.oracleRelay?.start();
-  config.hybridSettlement?.start();
-  config.hybridArbitration?.start();
-  config.hybridCourt?.start();
-  config.hybridAlerts?.start();
+  // Timers started inside a labelled run keep the label, so every tick of each worker is metered under its name.
+  meter.run('oracle-answerer', () => config.oracleAnswerer?.start());
+  meter.run('oracle-relay', () => config.oracleRelay?.start());
+  meter.run('hybrid-settlement', () => config.hybridSettlement?.start());
+  meter.run('hybrid-arbitration', () => config.hybridArbitration?.start());
+  meter.run('hybrid-court', () => config.hybridCourt?.start());
+  meter.run('hybrid-alerts', () => config.hybridAlerts?.start());
   // Optional periodic tasks for hosts without a reliable free cron: retry agent pools still pending, advance the
   // operator metrics scan, check funding balances and send member notices. FLURBO_SETTLEMENT_BOT is the legacy name.
   const schedulerOn = process.env.FLURBO_SCHEDULER === 'true' || process.env.FLURBO_SETTLEMENT_BOT === 'true';
@@ -331,12 +350,12 @@ async function main() {
   if (schedulerOn) {
     let lastNoticeLine = null;
     config.scheduler = periodicTasks({ log: console.log, tasks: {
-      agentPools: config.agentPools ? () => config.agentPools.refresh() : null,
-      metrics: config.metrics ? () => config.metrics.tick() : null,
-      funds: config.fundingAlerts ? () => config.fundingAlerts.tick() : null,
+      agentPools: config.agentPools ? () => meter.run('agent-pools', () => config.agentPools.refresh()) : null,
+      metrics: config.metrics ? () => meter.run('metrics', () => config.metrics.tick()) : null,
+      funds: config.fundingAlerts ? () => meter.run('funding-alerts', () => config.fundingAlerts.tick()) : null,
       // Member counts go to the log only; the public health check says no notices were sent.
       notices: config.notices ? async () => {
-        const result = await config.notices.tick(), d = config.notices.diagnostics?.();
+        const result = await meter.run('notices', () => config.notices.tick()), d = config.notices.diagnostics?.();
         if (!(d && d.stages && !d.emailed)) return result;
         const line = `[notices] stages ${d.stages}, wallets ${d.wallets}, unlinked ${d.unlinked}, no verified email ${d.withoutEmail}`;
         if (line !== lastNoticeLine) console.log(lastNoticeLine = line);

@@ -219,7 +219,7 @@ function workerFixture({ failChain = false, answeredBond = 0n, finalAtLatest = f
     relayWallet: { writeContract: relayWrite || (async (request: any) => {
       writes.push(request); return `0x${String(writes.length).repeat(64)}`; }) },
     now: () => at + 3700, ...extra });
-  return { build, writes, reads, redis, bond, pool: first.pool, controls, events, source };
+  return { build, writes, reads, redis, bond, pool: first.pool, controls, events, source, market };
 }
 
 test('answer is submitted once across restarts', async () => {
@@ -543,6 +543,42 @@ test('a delivered pool with a pending sweep stays watched', async () => {
   fixture.reads.length = 0;
   await worker.tick();
   assert.ok(fixture.reads.includes('surplus'));
+});
+
+test('a pool whose reads fail backs off, doubling up to thirty minutes, and resets after a good read', async () => {
+  const fixture = workerFixture({ resolved: true });
+  const read = fixture.market.readContract;
+  let broken = true, attempts = 0;
+  fixture.market.readContract = async (input: any) => { if (input.functionName === 'delivered') attempts++; if (broken) throw Error('quota'); return read(input); };
+  let clock = at + 3700;
+  const worker = fixture.build({ now: () => clock });
+  const gaps = [];
+  for (let step = 0; step < 16; step++) {
+    const before = attempts;
+    await worker.tick();
+    if (attempts > before) gaps.push(clock);
+    clock += 120;
+  }
+  const spacing = gaps.slice(1).map((t, i) => t - gaps[i]);
+  assert.deepEqual(spacing.slice(0, 3), [240, 480, 960], 'waits double after each failure');
+  assert.ok(gaps.length <= 5, 'sixteen ticks make at most five attempts');
+  assert.match(worker.status().lastError, /SNAPSHOT_FAILED/);
+  broken = false;
+  clock += 1800;
+  await worker.tick();
+  assert.equal(worker.status().lastError, null);
+});
+
+test('a failed Reality credit check also waits an hour', async () => {
+  const fixture = workerFixture({ resolved: true });
+  let checks = 0;
+  fixture.source.readContract = async (input: any) => { if (input.functionName === 'balanceOf') { checks++; throw Error('down'); } throw Error('unexpected'); };
+  let clock = at + 3700;
+  const worker = fixture.build({ now: () => clock });
+  await worker.tick();
+  clock += 120;
+  await worker.tick();
+  assert.equal(checks, 1);
 });
 
 test('answer wallet Reality credit is checked at most once an hour', async () => {

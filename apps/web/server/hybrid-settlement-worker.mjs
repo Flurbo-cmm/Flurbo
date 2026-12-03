@@ -325,6 +325,9 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
   // Nothing settles before a question ends or the pool closes. A delivered pool only waits for a possible sweep,
   // so it is looked at once an hour.
   const quietUntil = new Map();
+  // A pool whose reads fail waits twice as long after each failure, up to half an hour, so an RPC outage or an
+  // exhausted quota is not hit every two minutes. A good read clears it.
+  const failStreak = new Map(), maxBackoffSeconds = 1800;
   const startsAt = record => Math.min(record.prepared.draft.closesAt,
     ...record.prepared.draft.events.map(event => event.observationEndsAt)) - 300;
 
@@ -605,13 +608,19 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
             } catch (error) { fail(null, 'sweep', error); }
           }
         } catch (error) { fail(null, 'snapshot', error); }
+        if (failures.get('pool')?.stage === 'snapshot') {
+          const streak = (failStreak.get(record.id) ?? 0) + 1;
+          failStreak.set(record.id, streak);
+          quietUntil.set(record.id, t + Math.min(intervalMs / 1000 * 2 ** streak, maxBackoffSeconds));
+        } else if (snapshot) failStreak.delete(record.id);
         remember(record.id, failures);
         if (snapshot?.delivered && snapshot.resolved && !failures.size
           && ['idle', 'confirmed', undefined].includes(sweeps.get(record.id))) quietUntil.set(record.id, t + restSeconds);
       }
       if (answerer && (lastWithdrawAt === null || now() - lastWithdrawAt >= restSeconds)) {
         const failures = new Map();
-        try { await withdrawRealityCredit(); lastWithdrawAt = now(); }
+        lastWithdrawAt = now();
+        try { await withdrawRealityCredit(); }
         catch (error) { failures.set('pool', { event: null, stage: 'withdraw', ...publicHybridError(error, 'withdraw') }); }
         remember('answerer', failures);
       }

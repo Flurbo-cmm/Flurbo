@@ -57,7 +57,7 @@ const publicTrades = t => ({ buys: t.buys, singles: t.singles, combined: t.combi
   firstBuyAt: t.firstBuyAt, lastBuyAt: t.lastBuyAt });
 
 export function userMetrics({ command, origin, pools, links = null, applications = null, funding = null, operatorAccount = null, openAccess = false,
-  reservedWallets = new Set(), rpcUrl = null, env = process.env, now = Date.now, rpc = null, deliver = null }) {
+  reservedWallets = new Set(), rpcUrl = null, env = process.env, now = Date.now, rpc = null, deliver = null, scanRestMs = 30 * 60_000 }) {
   if (!command) return null;
   // Block times come from the public testnet RPC; a local fork simply leaves bet times unrecorded.
   if (!rpc && rpcUrl) { try { rpc = poolRpc(rpcUrl); } catch { rpc = null; } }
@@ -95,25 +95,34 @@ export function userMetrics({ command, origin, pools, links = null, applications
   const readIndex = async pool => json(await command('GET', `flurbo:pilot:index:v1:${pool}`));
   const tradeBlocks = index => [...new Set((index?.logs || []).filter(l => l.name === 'Traded' || l.name === 'Redeemed').map(l => l.block))];
 
-  // Advances every pool's trade index (at most 1,000 blocks per step), round robin within the budget,
-  // then records the time of any block that holds a bet. A step costs about 115 units of the web process's
-  // 1,200-per-minute RPC budget, so the steps per run are capped to leave room for members' requests.
-  const scanSteps = Math.min(20, Math.max(1, Number(env.FLURBO_METRICS_SCAN_STEPS) || 3));
+  // Advances every pool's trade index (at most 1,000 blocks per step), round robin within and across runs,
+  // then records the time of any block that holds a bet. A step costs several RPC reads, so the steps per run
+  // are capped, and a pool that is caught up is not scanned again for half an hour. Zero steps turns the scan off.
+  const rawSteps = env.FLURBO_METRICS_SCAN_STEPS;
+  const scanSteps = String(rawSteps ?? '').trim() === '0' ? 0 : Math.min(20, Math.max(1, Number(rawSteps) || 3));
+  const restUntil = new Map(), lastState = new Map();
+  let cursor = 0;
   async function sync({ budgetMs = 60_000, maxSteps = scanSteps } = {}) {
-    const started = now(), state = {}, done = new Set(), list = pools();
-    let moving = true, steps = 0;
+    const started = now(), state = {}, done = new Set(), all = pools();
+    const offset = all.length ? cursor % all.length : 0, list = [...all.slice(offset), ...all.slice(0, offset)];
+    for (const { namespace } of list) {
+      if ((restUntil.get(namespace) ?? 0) > started && lastState.get(namespace)?.complete) { state[namespace] = lastState.get(namespace); done.add(namespace); }
+    }
+    let moving = true, steps = 0, last = -1;
     while (moving && now() - started < budgetMs && steps < maxSteps) {
       moving = false;
-      for (const { namespace, service } of list) {
+      for (const [i, { namespace, service }] of list.entries()) {
         if (done.has(namespace) || now() - started >= budgetMs || steps >= maxSteps) continue;
         try {
-          steps++;
+          steps++; last = i;
           const result = await service.index.refresh();
           state[namespace] = { through: result.through, target: result.target ?? result.through, complete: !!result.complete };
-          if (result.complete) done.add(namespace); else moving = true;
+          lastState.set(namespace, state[namespace]);
+          if (result.complete) { done.add(namespace); restUntil.set(namespace, now() + scanRestMs); } else moving = true;
         } catch { state[namespace] = { ...(state[namespace] || {}), error: true }; done.add(namespace); }
       }
     }
+    if (last >= 0) cursor = offset + last + 1;
     let timed = 0;
     if (rpc) {
       const blocks = [];
@@ -130,9 +139,9 @@ export function userMetrics({ command, origin, pools, links = null, applications
       }
       if (values.length) { await command('HSET', BLOCK_TIMES, ...values); timed = values.length / 2; }
     }
-    const complete = list.every(({ namespace }) => state[namespace]?.complete);
+    const complete = scanSteps > 0 && list.every(({ namespace }) => state[namespace]?.complete);
     await command('SET', SYNC, JSON.stringify({ at: now(), complete, pools: state }));
-    return { complete, pools: state, timedBlocks: timed, steps };
+    return { complete, paused: scanSteps === 0, pools: state, timedBlocks: timed, steps };
   }
 
   async function starterRecords() {
@@ -339,5 +348,5 @@ export function userMetrics({ command, origin, pools, links = null, applications
   }
 
   return { recordSignIn, recordLink, recordExistingLinks, sync, report, digest, digestText,
-    async tick() { const s = await sync(); const d = await digest().catch(() => 'digest_failed'); return `${s.complete ? 'synced' : 'scanning'}; digest ${d}`; } };
+    async tick() { const s = await sync(); const d = await digest().catch(() => 'digest_failed'); return `${s.paused ? 'scan off' : s.complete ? 'synced' : 'scanning'}; digest ${d}`; } };
 }
