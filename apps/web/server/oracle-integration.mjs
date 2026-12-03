@@ -1,6 +1,7 @@
 import { createPublicClient, defineChain, encodeFunctionData, formatEther, formatUnits, getAddress, http, keccak256, parseAbi, parseAbiItem, parseEther, parseUnits, toHex } from 'viem';
 import { validateRealityRoute } from './reality-relay.mjs';
 import { pilotIndex } from './pilot-index.mjs';
+import { freezableHistory } from './history-freeze.mjs';
 
 export const SEPOLIA_REALITY = '0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA';
 export const SEPOLIA_KLEROS = '0x05b942faecfb3924970e3a28e0f230910cedff45';
@@ -254,7 +255,12 @@ export function oracleService({ catalog, source, market, evidence = null }) {
     return [...pools].filter(([, group]) => group.every(route => Number.isSafeInteger(route.deploymentBlock))).map(([pool, group]) => {
       const first = group[0], resolver = first.resolver.toLowerCase(), deploymentBlock = first.deploymentBlock;
       let indexPromise = null;
-      async function refresh() {
+      // A closed pool's history freezes once settled or scanned past the close (history-freeze.mjs).
+      const history = freezableHistory({ pool, closesAt: first.publication.closesAt, command,
+        blockTime: async block => Number((await market.getBlock({ blockNumber: BigInt(block) })).timestamp),
+        open: async () => ({ refresh: scan }) });
+      const refresh = () => history.refresh();
+      async function scan() {
         if (!indexPromise) indexPromise = market.getBlock({ blockNumber: BigInt(deploymentBlock) }).then(block => {
           if (!block?.hash) throw Error('Oracle deployment block unavailable');
           return pilotIndex({ manifest: { pool, resolver, verifiedBlock: deploymentBlock,

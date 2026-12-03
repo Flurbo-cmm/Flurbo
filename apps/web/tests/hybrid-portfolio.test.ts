@@ -181,7 +181,7 @@ test('a settled pool history is not scanned again once it holds the settlement e
     kv.set(key, JSON.stringify(value));
     return { ...value, complete: false };
   } });
-  const indexes = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt });
+  const indexes = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt, blockTime: async () => 0 });
   const history = indexes.get(pool.toLowerCase())!.history;
   settleOn = 2;
   await history.refresh();
@@ -195,17 +195,17 @@ test('a settled pool history is not scanned again once it holds the settlement e
   gets.length = 0;
   await history.refresh();
   assert.deepEqual(gets, [], 'a frozen index is not read from storage again');
-  const restarted = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt });
+  const restarted = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt, blockTime: async () => 0 });
   const after = await restarted.get(pool.toLowerCase())!.history.refresh();
   assert.equal(scans, 2, 'a new process reads the stored index and does not scan');
   assert.equal(after.complete, true);
   kv.set(key, JSON.stringify({ through: 5, hash: '0x' + 'b'.repeat(64), target: 9, logs: [{ address: pool.toLowerCase(), name: 'Traded', block: 3 }] }));
-  const open = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt });
+  const open = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt, blockTime: async () => 0 });
   await open.get(pool.toLowerCase())!.history.refresh();
   assert.equal(scans, 3, 'an unsettled stored index keeps scanning');
   gets.length = 0;
   const trading = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }),
-    now: () => settledAt - 3600 });
+    now: () => settledAt - 3600, blockTime: async () => 0 });
   await trading.get(pool.toLowerCase())!.history.refresh();
   assert.deepEqual(gets, [], 'an open pool does not read its stored index for settlement');
 });
