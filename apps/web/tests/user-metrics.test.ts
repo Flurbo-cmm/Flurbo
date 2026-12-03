@@ -209,6 +209,41 @@ test('the trade scan takes a capped number of steps per run, leaving RPC capacit
   assert.equal((await more.sync()).steps, 5);
 });
 
+test('the trade scan rotates through every pool across runs and rests pools that are caught up', async () => {
+  const redis = fakeRedis(), steps: string[] = [];
+  let clock = NOW;
+  const pool = (n: number, caughtUp: boolean) => ({ namespace: 'p' + n, label: 'P' + n, service: { manifest: { pool: addr(0x70 + n), verifiedBlock: '0' },
+    index: { refresh: async () => { steps.push('p' + n); return { through: 10, target: caughtUp ? 10 : 99, complete: caughtUp, logs: [] }; } } } });
+  const list = [1, 2, 3, 4, 5].map(n => pool(n, true));
+  const metrics = userMetrics({ command: redis.command, origin: 'x', pools: () => list, now: () => clock, env: {} })!;
+  await metrics.sync();
+  await metrics.sync();
+  assert.deepEqual(steps, ['p1', 'p2', 'p3', 'p4', 'p5'], 'every pool is reached; caught-up pools are not scanned twice');
+  const status = await metrics.tick();
+  assert.match(status, /^synced/);
+  steps.length = 0;
+  clock += 29 * 60_000;
+  await metrics.sync();
+  assert.deepEqual(steps, []);
+  clock += 2 * 60_000;
+  await metrics.sync();
+  assert.deepEqual(steps, ['p1', 'p2', 'p3']);
+  const busy = userMetrics({ command: redis.command, origin: 'x', pools: () => [pool(9, false)], now: () => clock, env: {} })!;
+  steps.length = 0;
+  await busy.sync(); await busy.sync();
+  assert.equal(steps.length, 6, 'a pool still catching up is scanned every run');
+});
+
+test('a scan step count of zero turns the trade scan off', async () => {
+  const redis = fakeRedis(), steps: string[] = [];
+  const pool = { namespace: 'p1', label: 'P1', service: { manifest: { pool: addr(0x71), verifiedBlock: '0' },
+    index: { refresh: async () => { steps.push('p1'); return { through: 1, target: 1, complete: true, logs: [] }; } } } };
+  const metrics = userMetrics({ command: redis.command, origin: 'x', pools: () => [pool], now: () => NOW, env: { FLURBO_METRICS_SCAN_STEPS: '0' } })!;
+  assert.equal((await metrics.sync()).steps, 0);
+  assert.deepEqual(steps, []);
+  assert.match(await metrics.tick(), /^scan off/);
+});
+
 test('links made before metrics shipped are counted when the member next loads their wallets, without overwriting dated links', async () => {
   const { metrics, redis, people } = fixture();
   const older = addr(0x51), dated = addr(0x11);

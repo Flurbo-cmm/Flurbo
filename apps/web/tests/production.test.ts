@@ -367,6 +367,33 @@ test('every company worker and service receives hybrid pools only; the condition
   assert.equal('conditionals' in config, false);
 });
 
+test('each request runs under a route label for the RPC meter, and healthz shows the meter', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'flurbo-rpc-meter-'));
+  await writeFile(join(directory, 'index.html'), '<html>Flurbo</html>');
+  const labels: string[] = [];
+  const rpcMeter = { run: (label: string, fn: () => unknown) => { labels.push(label); return fn(); }, snapshot: () => ({ day: '2026-12-04', chains: {} }) };
+  const server = productionServer({ origin: 'https://flurbo.tech', rpcUrl: TESTNET.rpc, previewAccess: null, rpcMeter }, new SessionStore(), directory);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as {port:number}).port;
+  const get = (path: string) => new Promise<any>((resolve, reject) => {
+    const req = httpRequest({ hostname: '127.0.0.1', port, path, headers: { Host: 'flurbo.tech' } }, res => {
+      let body = ''; res.on('data', chunk => body += chunk); res.on('end', () => resolve(body));
+    }); req.on('error', reject); req.end();
+  });
+  try {
+    const health = JSON.parse(await get('/healthz'));
+    assert.deepEqual(health.rpc_usage, { day: '2026-12-04', chains: {} });
+    await get('/api/hybrid/0x' + 'ab'.repeat(20) + '-0');
+    await get(`/api/practice-${'cd'.repeat(20)}/markets`);
+    await get('/markets');
+    assert.deepEqual(labels, ['web:/healthz', 'web:/api/hybrid', 'web:/api/practice', 'web:page']);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('healthz no longer reports conditionals', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'flurbo-conditional-health-'));
   await writeFile(join(directory, 'index.html'), '<html>Flurbo</html>');

@@ -85,6 +85,35 @@ test('missed report deadline voids only the pending event and then delivers', as
   assert.deepEqual(sent, ['void', 'deliver']);
 });
 
+test('a failing relay cycle backs off, doubling up to thirty minutes, and resets after a good cycle', async () => {
+  let clock = 1_000_000, broken = true, attempts = 0;
+  const routes = [{ id: 'event-0', pool, resolver, relay, eventIndex: 0,
+    publication: { events: [{ observationEndsAt: 10_000 }], reportPeriod: 1000 } }];
+  const worker = oracleRelayWorker({ routes, privateKey: key, rpcUrl: 'https://example.org', intervalMs: 120_000, clock: () => clock,
+    command: async () => 'OK', evidence: { putRelay: async () => { throw Error('unused'); } },
+    source: { getChainId: async () => 11155111 },
+    market: { getChainId: async () => { attempts++; if (broken) throw Error('quota'); return 10143; },
+      getBlock: async () => ({ timestamp: 200n }),
+      readContract: async ({ functionName }: any) => functionName === 'caseState' ? { phase: 0 } : functionName === 'resolved' ? false : 1 },
+    walletClient: { sendTransaction: async () => { throw Error('unused'); } } });
+  const tried: number[] = [];
+  for (let step = 0; step < 16; step++) {
+    const before = attempts;
+    await worker.tick();
+    if (attempts > before) tried.push(clock);
+    clock += 120_000;
+  }
+  assert.deepEqual(tried.slice(1, 4).map((t, i) => t - tried[i]), [240_000, 480_000, 960_000]);
+  assert.ok(tried.length <= 5);
+  broken = false;
+  clock += 1_800_000;
+  await worker.tick();
+  assert.equal(worker.status().lastError, null);
+  const after = attempts;
+  await worker.tick();
+  assert.equal(attempts, after + 1, 'a good cycle clears the backoff');
+});
+
 test('a resolved pool is not read again', async () => {
   const calls: string[] = [];
   const routes = [0, 1].map(eventIndex => ({ id: `event-${eventIndex}`, pool, resolver, relay,
