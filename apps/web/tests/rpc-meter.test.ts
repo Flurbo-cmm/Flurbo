@@ -59,6 +59,37 @@ test('a malformed body is passed through and counted as one unknown call', async
   assert.equal(meter.snapshot().chains.monad.calls, 2);
 });
 
+test('a chain with a pace waits so its units per second stay under the cap', async () => {
+  let clock = 0;
+  const waits: number[] = [];
+  const sleep = async (ms: number) => { waits.push(Math.round(ms)); clock += ms; };
+  const meter = rpcMeter({ chains: { monad, sepolia }, now: () => clock, sleep, pace: { monad: { unitsPerSecond: 100, burst: 100 } } });
+  const fetch = meter.wrapFetch(fake().fetch);
+  const logs = () => fetch(monad, { method: 'POST', body: JSON.stringify(body('eth_getLogs')) });
+  await logs();
+  assert.deepEqual(waits, [], 'within the burst');
+  await logs();
+  assert.deepEqual(waits, [500], '75 units over the remaining 25 wait half a second');
+  clock += 10_000;
+  await logs();
+  assert.deepEqual(waits, [500], 'the bucket refills over time');
+  await fetch(monad, { method: 'POST', body: JSON.stringify([body('eth_getLogs'), body('eth_getLogs', 2)]) });
+  assert.equal(waits.at(-1), 1250, 'a batch is paced by its total');
+  await fetch(sepolia, { method: 'POST', body: JSON.stringify(body('eth_getLogs')) });
+  await fetch(monad, { method: 'POST', body: JSON.stringify(body('eth_chainId')) });
+  assert.equal(waits.length, 2, 'unpaced chains and free methods do not wait');
+});
+
+test('concurrent requests queue behind each other instead of bursting', async () => {
+  let clock = 0;
+  const waits: number[] = [];
+  const meter = rpcMeter({ chains: { monad }, now: () => clock, sleep: async (ms: number) => { waits.push(Math.round(ms)); },
+    pace: { monad: { unitsPerSecond: 250, burst: 300 } } });
+  const fetch = meter.wrapFetch(fake().fetch);
+  await Promise.all(Array.from({ length: 8 }, () => fetch(monad, { method: 'POST', body: JSON.stringify(body('eth_getLogs')) })));
+  assert.deepEqual(waits, [300, 600, 900, 1200]);
+});
+
 test('the hourly line names the largest spenders', async () => {
   let clock = Date.parse('2026-12-04T10:00:00Z');
   const meter = rpcMeter({ chains: { monad }, now: () => clock }), fetch = meter.wrapFetch(fake().fetch);

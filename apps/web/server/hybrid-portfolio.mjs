@@ -28,15 +28,22 @@ export function hybridMarketRpc(market) {
   };
 }
 
+// A pool's history is final once it holds the settlement event (the resolver's Delivered or the pool's Resolved):
+// trading has closed and later redemptions are tracked by the payout index with cheap reads.
+const settledHistory = index => Array.isArray(index?.logs) && index.logs.some(log => log?.name === 'Delivered' || log?.name === 'Resolved');
+const parseIndex = raw => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
+
 // One history index and one payout index per pool, shared by member notices and Portfolio so a pool is
-// scanned once per process and each persisted index has a single writer.
+// scanned once per process and each persisted index has a single writer. A settled pool's history is read
+// from storage once and never scanned again, so closed pools stop costing RPC reads for every new block.
 export function hybridPoolIndexes({ pools, market, command, fallbackRpc = null,
-  createHistory = pilotIndex, createPayouts = payoutIndexWithFallback }) {
+  createHistory = pilotIndex, createPayouts = payoutIndexWithFallback, now = () => Math.floor(Date.now() / 1000) }) {
   const indexes = new Map();
   if (!command) return indexes;
   const rpc = hybridMarketRpc(market);
   for (const record of pools) {
-    let anchor = null, history = null, payouts = null;
+    let anchor = null, history = null, payouts = null, frozen = null;
+    const freeze = index => frozen = { ...index, target: index.through, complete: true };
     const manifest = () => anchor ??= market.getBlock({ blockNumber: BigInt(record.deploymentBlock) })
       .then(block => {
         if (!hash32(block?.hash)) throw Error('Hybrid deployment block unavailable');
@@ -45,9 +52,17 @@ export function hybridPoolIndexes({ pools, market, command, fallbackRpc = null,
       }).catch(error => { anchor = null; throw error; });
     indexes.set(record.pool.toLowerCase(), {
       history: { async refresh() {
+        if (frozen) return frozen;
+        // Settlement comes after trading closes, so an open pool's stored index is not read twice.
+        if (now() >= record.prepared.draft.closesAt) {
+          const stored = parseIndex(await command('GET', `flurbo:pilot:index:v1:${record.pool.toLowerCase()}`));
+          if (settledHistory(stored)) return freeze(stored);
+        }
         const value = await manifest();
         history ??= createHistory({ manifest: value, command, rpc, maxBlocks: 10_000, initialWindowSize: 1000 });
-        return history.refresh();
+        const result = await history.refresh();
+        if (settledHistory(result)) freeze(result);
+        return result;
       } },
       payouts: { async refresh() {
         const value = await manifest();

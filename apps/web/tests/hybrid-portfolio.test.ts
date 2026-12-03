@@ -168,6 +168,48 @@ test('pool indexes anchor on the deployment block with lowercase addresses and b
   assert.equal(hybridPoolIndexes({ pools: catalog().pools, market, command: null }).size, 0);
 });
 
+test('a settled pool history is not scanned again once it holds the settlement event', async () => {
+  const settledAt = catalog().pools[0].prepared.draft.closesAt + 60;
+  const { market } = fakeMarket(), key = `flurbo:pilot:index:v1:${pool.toLowerCase()}`;
+  const kv = new Map<string, string>(), gets: string[] = [];
+  const command = async (op: string, name: string) => { if (op === 'GET') { gets.push(name); return kv.get(name) ?? null; } return null; };
+  let scans = 0, settleOn = Infinity;
+  const createHistory = () => ({ refresh: async () => {
+    scans++;
+    const logs = scans >= settleOn ? [{ address: resolver.toLowerCase(), name: 'Delivered', block: 900 }] : [];
+    const value = { through: 1000 * scans, hash: '0x' + 'a'.repeat(64), target: 1000 * scans + 5, logs };
+    kv.set(key, JSON.stringify(value));
+    return { ...value, complete: false };
+  } });
+  const indexes = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt });
+  const history = indexes.get(pool.toLowerCase())!.history;
+  settleOn = 2;
+  await history.refresh();
+  const settled = await history.refresh();
+  assert.equal(scans, 2);
+  assert.equal(settled.complete, false, 'the scan that found the event reports as it was');
+  const frozen = await history.refresh();
+  assert.equal(scans, 2, 'no scan after the settlement event is indexed');
+  assert.equal(frozen.complete, true);
+  assert.equal(frozen.target, frozen.through);
+  gets.length = 0;
+  await history.refresh();
+  assert.deepEqual(gets, [], 'a frozen index is not read from storage again');
+  const restarted = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt });
+  const after = await restarted.get(pool.toLowerCase())!.history.refresh();
+  assert.equal(scans, 2, 'a new process reads the stored index and does not scan');
+  assert.equal(after.complete, true);
+  kv.set(key, JSON.stringify({ through: 5, hash: '0x' + 'b'.repeat(64), target: 9, logs: [{ address: pool.toLowerCase(), name: 'Traded', block: 3 }] }));
+  const open = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }), now: () => settledAt });
+  await open.get(pool.toLowerCase())!.history.refresh();
+  assert.equal(scans, 3, 'an unsettled stored index keeps scanning');
+  gets.length = 0;
+  const trading = hybridPoolIndexes({ pools: catalog().pools, market, command, createHistory, createPayouts: () => ({ refresh: async () => null }),
+    now: () => settledAt - 3600 });
+  await trading.get(pool.toLowerCase())!.history.refresh();
+  assert.deepEqual(gets, [], 'an open pool does not read its stored index for settlement');
+});
+
 test('the market rpc turns provider range limits into a retryable error', async () => {
   const market = { request: async ({ method }: any) => { if (method === 'eth_getLogs') throw Error('query exceeds block range limit'); throw Error('boom'); } };
   const rpc = hybridMarketRpc(market);
