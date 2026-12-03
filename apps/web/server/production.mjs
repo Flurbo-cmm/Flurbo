@@ -245,8 +245,12 @@ async function main() {
   const config = hostedConfig();
   // Estimated RPC spend per caller (rpc-meter.mjs), on /healthz and in an hourly log line. Installed before any
   // client is built, so every chain request made through fetch is counted under its worker or route label.
+  // Monad requests are also paced under the provider's throughput cap (Alchemy free tier: 300 units a second).
+  // FLURBO_MONAD_RPC_UNITS_PER_SECOND changes the pace; 0 turns it off.
+  const monadPace = Number(process.env.FLURBO_MONAD_RPC_UNITS_PER_SECOND ?? 250);
   const meter = config.rpcMeter = rpcMeter({ chains: { 'monad-public': 'https://testnet-rpc.monad.xyz', monad: config.rpcUrl,
-    sepolia: process.env.FLURBO_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com' } });
+    sepolia: process.env.FLURBO_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com' },
+    pace: monadPace > 0 ? { monad: { unitsPerSecond: monadPace, burst: monadPace } } : {} });
   globalThis.fetch = meter.wrapFetch(globalThis.fetch.bind(globalThis));
   setInterval(() => console.log(meter.line()), 3_600_000).unref();
   const companySite = COMPANY_ORIGINS.has(config.origin);

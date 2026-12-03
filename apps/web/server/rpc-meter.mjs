@@ -11,10 +11,21 @@ const price = method => ALCHEMY_CU[method] ?? ALCHEMY_CU.eth_call;
 
 // Counts JSON-RPC requests per chain, caller and method. The caller is the label of the enclosing run(), which
 // timers started inside it inherit. Only hosts of the configured chains are parsed; URLs are never reported.
-export function rpcMeter({ chains = {}, now = Date.now } = {}) {
+// A chain given a pace waits before each request so its units per second stay under a provider's throughput cap:
+// a bucket holds `burst` units, refills at `unitsPerSecond`, and a request that overdraws it waits off the debt.
+export function rpcMeter({ chains = {}, now = Date.now, pace = {}, sleep = ms => new Promise(done => setTimeout(done, ms)) } = {}) {
   const context = new AsyncLocalStorage();
   const hosts = new Map(Object.entries(chains).filter(([, url]) => url).map(([name, url]) => [new URL(url).host, name]));
-  const days = new Map();
+  const days = new Map(), buckets = new Map();
+  function take(chain, cost) {
+    const limit = pace[chain];
+    if (!limit || cost <= 0) return null;
+    const t = now(), bucket = buckets.get(chain) ?? { units: limit.burst, at: t };
+    bucket.units = Math.min(limit.burst, bucket.units + (t - bucket.at) / 1000 * limit.unitsPerSecond) - cost;
+    bucket.at = t;
+    buckets.set(chain, bucket);
+    return bucket.units < 0 ? -bucket.units / limit.unitsPerSecond * 1000 : null;
+  }
   const dayOf = t => new Date(t).toISOString().slice(0, 10);
 
   function record(chain, caller, methods) {
@@ -54,12 +65,18 @@ export function rpcMeter({ chains = {}, now = Date.now } = {}) {
   return {
     run: (label, fn) => context.run(label, fn),
     wrapFetch(base) {
-      return (input, init) => {
+      return async (input, init) => {
+        let wait = null;
         try {
           const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
           const chain = url ? hosts.get(new URL(url).host) : undefined;
-          if (chain) record(chain, context.getStore() ?? 'other', methodsOf(init?.body));
+          if (chain) {
+            const methods = methodsOf(init?.body);
+            record(chain, context.getStore() ?? 'other', methods);
+            wait = take(chain, methods.reduce((sum, method) => sum + price(method), 0));
+          }
         } catch { /* Metering never blocks a request. */ }
+        if (wait) await sleep(wait);
         return base(input, init);
       };
     },
