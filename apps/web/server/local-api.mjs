@@ -20,6 +20,8 @@ import {handleAlchemyWebhook, getAlchemyActivities} from './alchemy-webhook.mjs'
 import { EVIDENCE_PATH } from './oracle-integration.mjs';
 import { HYBRID_PORTFOLIO_INPUT_ERRORS } from './hybrid-portfolio.mjs';
 import { MAX_PROOF_SUBMISSION_BYTES, PROOF_CAPTURE_PATH } from './proof-captures.mjs';
+import { ensAgentDirectory } from './ens-agent-directory.mjs';
+import { fileURLToPath } from 'node:url';
 
 export function localApi({ hosts = ['localhost:18767', '127.0.0.1:18767'], store = new SessionStore(), sharedLimits = true,
   publicOrigin = null, rpcUrl = 'http://127.0.0.1:18545', dashboardUrl = 'http://127.0.0.1:18765', getLearningReport = () => null,
@@ -70,6 +72,7 @@ export function localApi({ hosts = ['localhost:18767', '127.0.0.1:18767'], store
     if(recentSessions.size>20_000)recentSessions.delete(recentSessions.keys().next().value);
   };
   const publicPackets=settlementPackets?settlementPacketHandler(settlementPackets):null;
+  const agentNames=ensAgentDirectory({manifestPath:fileURLToPath(new URL('../../../config/ens-agents.json',import.meta.url)),rpcUrl:process.env.FLURBO_SEPOLIA_RPC_URL});
   const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   // Hosted cookies are __Host- cookies, which a sibling *.singu.online host cannot set or overwrite. The earlier
   // names are still read, and cleared at sign-in and sign-out, so nobody is signed out by the rename.
@@ -289,6 +292,13 @@ export function localApi({ hosts = ['localhost:18767', '127.0.0.1:18767'], store
         await budget('request');
         const input=req.method==='POST'?await body(req):{};
         return send(res,200,await applications.handle({action,account:login.address,input,operator,budget}));
+      }
+      // Agent ENS names are public: anyone may find and verify a Flurbo agent by name.
+      if(url.pathname==='/api/agent-names'||url.pathname.startsWith('/api/agent-names/')){
+        if(url.search)return send(res,400,{error:'Unexpected request.'});
+        await limits.take('agent-names:'+ip,60);
+        const result=await agentNames.handle({method:req.method,path:url.pathname});
+        return send(res,result.status,result.body);
       }
       // Guard every app data/action route, including legacy namespaces and RPC.
       // Published evidence stays readable by counterparties during settlement.

@@ -34,6 +34,7 @@ test('proxy sends only a server-owned, bounded trade query without credentials',
   assert.equal(forwarded.url, ENDPOINT);
   assert.deepEqual(forwarded.headers, { 'Content-Type': 'application/json' });
   assert.match(forwarded.body.query, /Trade\(where:/);
+  assert.match(forwarded.body.query, /\btrader\b/, 'recent trades name who traded');
   assert.deepEqual(forwarded.body.variables, { pool: POOL, limit: 5 });
   assert.deepEqual(JSON.parse(res.result.body), { data: { Trade: [] } });
 });

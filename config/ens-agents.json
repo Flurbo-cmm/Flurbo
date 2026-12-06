@@ -1,0 +1,26 @@
+{
+  "schema": "flurbo.ens-agents.v1",
+  "chainId": 11155111,
+  "parent": "flurbo-agents.eth",
+  "subregistry": "0x6E78bdD576bA5a3f8802B6F54692B51268D78BE6",
+  "agents": [
+    {
+      "label": "momentum",
+      "name": "momentum.flurbo-agents.eth",
+      "address": "0xb092B4A733C40d73674805290Bb24dAF06498f27",
+      "agentId": "12069",
+      "resolver": "0x69D9e2C6AE879E86E67379b018CCe193aB01CFe3",
+      "status": "active",
+      "spawnedAt": "2026-12-06T13:38:03.145Z"
+    },
+    {
+      "label": "contrarian",
+      "name": "contrarian.flurbo-agents.eth",
+      "address": "0xb092B4A733C40d73674805290Bb24dAF06498f27",
+      "agentId": "12071",
+      "resolver": "0xEf705ba51C4c3C3E9D516355f87be55902b3106a",
+      "status": "active",
+      "spawnedAt": "2026-12-06T13:41:50.998Z"
+    }
+  ]
+}

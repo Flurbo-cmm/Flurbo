@@ -4,6 +4,7 @@ export const DEFAULT_ENVIO_ENDPOINT = '/api/envio';
 
 export type EnvioTrade = {
   id: string;
+  trader: string;
   side: 'BUY' | 'SELL' | 'REDEEM';
   scope: number;
   mask: string;

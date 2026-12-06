@@ -141,3 +141,16 @@
 .agents-funding { display: grid; gap: var(--s-2); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--rule); }
 .agents-funding h3 { margin: 0; font-size: 16px; }
 .agents-funding .agents-pair { align-items: end; }
+
+/* Agent names resolved from ENS. */
+.agent-name-lookup { display: grid; gap: 6px; max-width: 560px; font-weight: 500; }
+.agent-name-lookup > div { display: flex; gap: var(--s-2); }
+.agent-name-lookup input { flex: 1; min-width: 0; font-family: var(--mono); }
+.agent-name-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.agent-name-head a { color: var(--ink); text-decoration: none; }
+.agent-name-records { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px var(--s-5); margin: 0; font-size: 14px; }
+@media (min-width: 720px) { .agent-name-records { grid-template-columns: 160px minmax(0, 1fr); } }
+.agent-name-records dt { color: var(--ink-3); }
+.agent-name-records dd { margin: 0 0 var(--s-2); color: var(--ink-2); overflow-wrap: anywhere; }
+.agent-name-records a, .agent-name-card .agents-fine a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.agent-name-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }

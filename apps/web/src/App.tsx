@@ -135,7 +135,7 @@ const SignupRoute = () => <AuthShell mode="signup" />;
 const NotFoundRoute = () => <AppShell><NotFound /></AppShell>;
 
 // The guide and the explainer are public but long, so they load on demand like the signed-in pages.
-function ReadingRoute({ page, label }: { page: 'docs' | 'explainer'; label: string }) {
+function ReadingRoute({ page, label }: { page: 'docs' | 'explainer' | 'agentNames'; label: string }) {
   const route = useRoutePage(page);
   const Page = route.Page;
   const gate = useLoadGate(page, { pending: !Page && !route.error, error: route.error, label, retry: route.error ? route.retry : undefined });
@@ -145,6 +145,7 @@ function ReadingRoute({ page, label }: { page: 'docs' | 'explainer'; label: stri
 }
 const DocsRoute = () => <ReadingRoute page="docs" label="Loading the guide" />;
 const ExplainerRoute = () => <ReadingRoute page="explainer" label="Loading the article" />;
+const AgentNamesRoute = () => <ReadingRoute page="agentNames" label="Loading agent names" />;
 
 function AccountRoute() {
   const preview = usePreviewAccess();
@@ -246,6 +247,8 @@ export default function App() {
       <Route path="/access" component={AccountRoute} />
       <Route path="/account">{companySite ? <Redirect to="/markets" replace /> : <AccountRoute />}</Route>
       <Route path="/portfolio" component={AccountRoute} />
+      <Route path="/agents/names" component={AgentNamesRoute} />
+      <Route path="/agents/names/:name" component={AgentNamesRoute} />
       <Route path="/agents" component={AccountRoute} />
       <Route path="/agents/:id" component={AccountRoute} />
       <Route path="/history"><Redirect to="/portfolio" replace /></Route>

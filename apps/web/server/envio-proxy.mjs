@@ -2,7 +2,7 @@
 // supplies GraphQL text, an upstream URL, or an admin credential.
 const TRADES = `query GetTrades($pool: String!, $limit: Int!) {
   Trade(where: { pool: { _eq: $pool } }, order_by: { blockNumber: desc }, limit: $limit) {
-    id side scope mask quantityAtoms amountAtoms blockNumber timestamp
+    id trader side scope mask quantityAtoms amountAtoms blockNumber timestamp
   }
 }`;
 

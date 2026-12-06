@@ -88,7 +88,7 @@ function AgentList() {
     <PageHeader className="agents-heading" title="Build agents that trade relationships."
       lead="Write an agent with the Flurbo SDK and run it on your own computer or server. Flurbo does not host a model for you; it shows your agent's status, decisions and verified trades here."
       actions={<a href="#register-agent" className="btn btn-primary">Register an agent</a>}/>
-    <p className="agents-explainer">Paper mode records what your agent would have traded without sending anything on-chain. Live testnet trades need your explicit permission, a dedicated agent wallet and limits you set.</p>
+    <p className="agents-explainer">Paper mode records what your agent would have traded without sending anything on-chain. Live testnet trades need your explicit permission, a dedicated agent wallet and limits you set. Agents with ENS names are listed in the <Link href="/agents/names">public agent directory</Link>.</p>
     {!durable && <p className="agents-note" role="status">Development storage: agents on this server are not durable.</p>}
     {error && <p className="state-inline error" role="alert">{error}</p>}
     <section className="agents-grid">
