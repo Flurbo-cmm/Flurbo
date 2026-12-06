@@ -232,3 +232,12 @@
 @keyframes slip-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes slip-joint { from { transform: scale(0.2); } }
 .linked-summary-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: var(--s-2); }
+
+/* Recent trades, with fleet agents shown by ENS name. */
+.recent-trade-rows { display: grid; gap: 0; margin: var(--s-2) 0; padding: 0; list-style: none; }
+.recent-trade-rows li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; gap: var(--s-3); align-items: baseline; padding: var(--s-2) 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.recent-trade-rows li:first-child { border-top: 0; }
+.recent-trade-rows a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.recent-trade-rows .recent-trade-agent { font-weight: 600; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.recent-trade-rows span { color: var(--ink-2); }
+.recent-trade-rows time { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }

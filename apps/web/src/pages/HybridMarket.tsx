@@ -38,6 +38,7 @@ import { rememberClaimHint } from '../pilot-claims';
 import { credentialedReader, readerName } from '../reader-names';
 import { hybridNamespace } from '../portfolio-groups';
 import PriceHistory from './PriceHistory';
+import RecentTrades from '../components/market/RecentTrades';
 import LinkedSummary from '../components/market/LinkedSummary';
 import './market-detail.css';
 import './pilot.css';
@@ -646,6 +647,7 @@ export default function HybridMarketDetail({ id, markets }: { id: string; market
     <section className="detail-panel detail-position" aria-label="Your position"><div className="panel-head"><h2>Your position</h2><Link href="/portfolio" className="text-link">Full portfolio <ArrowUpRight size={15}/></Link></div>
       <dl className="position-rows leaders"><div><dt>Yes</dt><dd>{cash(snapshot?.user?.yesShares || '0')} shares</dd></div><div><dt>No</dt><dd>{cash(snapshot?.user?.noShares || '0')} shares</dd></div>
         {heldRows.filter(row => row.legs.length > 1 && holdsHere(row)).map(row => <div key={`${row.scope}:${row.mask}`}><dt>{positionLine(row.rule, row.legs.map(leg => ({ number: leg.eventIndex + 1, side: leg.side })))}</dt><dd>{cash(row.quantity)} {BigInt(row.quantity) === 1_000_000n ? 'share' : 'shares'}</dd></div>)}</dl></section>
+    <RecentTrades pool={market.pool}/>
   </>;
   return <MarketShell kind="Real event" question={market.question} status={<StatusBadge kind={status}>{statusText}</StatusBadge>} closes={{ at: market.closesAt, closed }} results={market.observationEndsAt}
     prices={summary && !closed ? summary.prices : null} watchKey={`hybrid:${id}`} className="oracle-page"
