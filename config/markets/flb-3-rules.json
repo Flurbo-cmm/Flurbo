@@ -1,0 +1,362 @@
+[
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-sol",
+    "question": "Will the Kraken SOLUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 60 USD?",
+    "source": {
+      "id": "kraken-ohlc-solusd",
+      "publisher": "Kraken",
+      "urls": [
+        "https://api.kraken.com/0/public/OHLC?pair=SOLUSD&interval=1440&since=1796947200"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/result/SOLUSD",
+        "aggregate": "only",
+        "field": "/4",
+        "filter": [
+          {
+            "path": "/0",
+            "op": "eq",
+            "value": "1797033600"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "kraken-solusd-close",
+      "period": "2026-12-12",
+      "unit": "USD"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "60"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-fear-greed",
+    "question": "Will the Alternative.me Crypto Fear and Greed Index value for 13 December 2026 (timestamp 1797120000), published at 00:00 UTC after the 12 December trading day, be at least 10?",
+    "source": {
+      "id": "alternative-me-fear-greed",
+      "publisher": "Alternative.me",
+      "urls": [
+        "https://api.alternative.me/fng/?limit=10"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/data",
+        "aggregate": "only",
+        "field": "/value",
+        "filter": [
+          {
+            "path": "/timestamp",
+            "op": "eq",
+            "value": "1797120000"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "alternative-me-fear-greed",
+      "period": "2026-12-13",
+      "unit": "index points"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "10"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-eth",
+    "question": "Will the Kraken ETHUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 1425 USD?",
+    "source": {
+      "id": "kraken-ohlc-xethzusd",
+      "publisher": "Kraken",
+      "urls": [
+        "https://api.kraken.com/0/public/OHLC?pair=ETHUSD&interval=1440&since=1796947200"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/result/XETHZUSD",
+        "aggregate": "only",
+        "field": "/4",
+        "filter": [
+          {
+            "path": "/0",
+            "op": "eq",
+            "value": "1797033600"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "kraken-xethzusd-close",
+      "period": "2026-12-12",
+      "unit": "USD"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "1425"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-london-rain",
+    "question": "Will Open-Meteo's daily precipitation total for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 2.5 mm, as first captured after 13 December 2026 06:10 UTC?",
+    "source": {
+      "id": "open-meteo-london-precipitation-sum",
+      "publisher": "Open-Meteo",
+      "urls": [
+        "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1278&daily=precipitation_sum&timezone=Europe%2FLondon&start_date=2026-12-12&end_date=2026-12-12"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/daily/precipitation_sum/0",
+        "aggregate": "value",
+        "checks": [
+          {
+            "path": "/daily/time/0",
+            "equals": "2026-12-12"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "open-meteo-london-precipitation-sum",
+      "period": "2026-12-12",
+      "unit": "mm"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "2.5"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-london-mild",
+    "question": "Will Open-Meteo's daily maximum temperature for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 9.5 degrees Celsius, as first captured after 13 December 2026 06:10 UTC?",
+    "source": {
+      "id": "open-meteo-london-temperature-max",
+      "publisher": "Open-Meteo",
+      "urls": [
+        "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1278&daily=temperature_2m_max&timezone=Europe%2FLondon&start_date=2026-12-12&end_date=2026-12-12"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/daily/temperature_2m_max/0",
+        "aggregate": "value",
+        "checks": [
+          {
+            "path": "/daily/time/0",
+            "equals": "2026-12-12"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "open-meteo-london-temperature-max",
+      "period": "2026-12-12",
+      "unit": "degrees Celsius"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "9.5"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-uk-carbon",
+    "question": "Will the average carbon intensity of Great Britain's electricity on 12 December 2026 UTC, as published by the National Energy System Operator Carbon Intensity API, be at most 180 gCO2/kWh, as first captured after 13 December 2026 06:10 UTC?",
+    "source": {
+      "id": "neso-carbon-intensity-daily",
+      "publisher": "National Energy System Operator",
+      "urls": [
+        "https://api.carbonintensity.org.uk/intensity/stats/2026-12-12T00:00Z/2026-12-12T23:59Z"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/data/0/intensity/average",
+        "aggregate": "value",
+        "checks": [
+          {
+            "path": "/data/0/from",
+            "equals": "2026-12-12T00:00Z"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "neso-carbon-intensity-daily-average",
+      "period": "2026-12-12",
+      "unit": "gCO2/kWh"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "lte",
+      "value": "180"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-dogger-wind",
+    "question": "Will Open-Meteo's daily maximum 10 m wind speed at Dogger Bank in the North Sea (54.75 N, 2.0 E) on 12 December 2026, UTC, be at least 25 km/h, as first captured after 13 December 2026 06:10 UTC?",
+    "source": {
+      "id": "open-meteo-dogger-bank-wind-max",
+      "publisher": "Open-Meteo",
+      "urls": [
+        "https://api.open-meteo.com/v1/forecast?latitude=54.75&longitude=2.0&daily=wind_speed_10m_max&timezone=UTC&start_date=2026-12-12&end_date=2026-12-12"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/daily/wind_speed_10m_max/0",
+        "aggregate": "value",
+        "checks": [
+          {
+            "path": "/daily/time/0",
+            "equals": "2026-12-12"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "open-meteo-dogger-bank-wind-max",
+      "period": "2026-12-12",
+      "unit": "km/h"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "25"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  },
+  {
+    "schema": "flurbo.settlement-rule.v1",
+    "eventId": "flb-3-btc",
+    "question": "Will the Kraken XBTUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 46000 USD?",
+    "source": {
+      "id": "kraken-ohlc-xxbtzusd",
+      "publisher": "Kraken",
+      "urls": [
+        "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=1440&since=1796947200"
+      ],
+      "adapter": "json-api.v2",
+      "reader": {
+        "select": "/result/XXBTZUSD",
+        "aggregate": "only",
+        "field": "/4",
+        "filter": [
+          {
+            "path": "/0",
+            "op": "eq",
+            "value": "1797033600"
+          }
+        ]
+      }
+    },
+    "observation": {
+      "series": "kraken-xxbtzusd-close",
+      "period": "2026-12-12",
+      "unit": "USD"
+    },
+    "decision": {
+      "type": "number",
+      "operator": "gte",
+      "value": "46000"
+    },
+    "timing": {
+      "scheduledAt": 1797142200,
+      "publicationCutoff": 1797163200,
+      "correctionCutoff": 1797163200,
+      "observationEndsAt": 1797163200,
+      "assertionPeriod": 3600,
+      "challengePeriod": 3600,
+      "votingPeriod": 86400
+    },
+    "vintage": "first-observed-snapshot",
+    "missingPolicy": "resolver-timeout-void"
+  }
+]

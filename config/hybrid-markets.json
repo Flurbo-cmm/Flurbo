@@ -2016,6 +2016,573 @@
         "liquidityAtoms": "100000000",
         "commissionBps": 500
       }
+    },
+    {
+      "id": "flb-3",
+      "pool": "0x42757703B2Fc770236E50a137ea25c048AE96D4E",
+      "resolver": "0x17f5d5D205A446F8e1f041b77251E83723A48990",
+      "rulesHash": "0x02c4877bf8da201833c5e89d7f55ce9e1d0b5b254cd977dc891b41f1f9d1e8c7",
+      "deploymentBlock": 85837559,
+      "keeper": "0x771fE7003FA20737C933c39B89386d78cbc36370",
+      "answerer": "0x7CaD88C893b9d28178F4Ae5c6F25171823FC9352",
+      "prepared": {
+        "schema": "flurbo.hybrid-prepared.v5",
+        "chainId": 10143,
+        "creator": "0xF1feA08EbBa92eD342Acc5639dB312C3694Bc391",
+        "proposer": "0xa45c95f673580132F2E6f75372808162Ea069d49",
+        "relay": "0x51dd3f8eD77e49e8099b79d455F16b0bF8e120E1",
+        "draft": {
+          "schema": "flurbo.hybrid-publication.v5",
+          "chainId": 10143,
+          "creator": "0xF1feA08EbBa92eD342Acc5639dB312C3694Bc391",
+          "title": "flb.3 Crypto mood and a UK winter day, 12 December",
+          "closesAt": 1797098400,
+          "assertionPeriod": 3600,
+          "challengePeriod": 3600,
+          "reportPeriod": 259200,
+          "arbitrationPeriod": 7776000,
+          "bondAtoms": "1000000",
+          "liquidityAtoms": "100000000",
+          "commissionBps": 500,
+          "events": [
+            {
+              "id": "flb-3-sol",
+              "question": "Will the Kraken SOLUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 60 USD?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-sol",
+                "question": "Will the Kraken SOLUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 60 USD?",
+                "source": {
+                  "id": "kraken-ohlc-solusd",
+                  "publisher": "Kraken",
+                  "urls": [
+                    "https://api.kraken.com/0/public/OHLC?pair=SOLUSD&interval=1440&since=1796947200"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/result/SOLUSD",
+                    "aggregate": "only",
+                    "field": "/4",
+                    "filter": [
+                      {
+                        "path": "/0",
+                        "op": "eq",
+                        "value": "1797033600"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "kraken-solusd-close",
+                  "period": "2026-12-12",
+                  "unit": "USD"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "60"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0xeb592bba9361ff5442d54fd6dc194622fceef61dd116e90fadb27a400107e1fb",
+                "questionText": "Will the Kraken SOLUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 60 USD? Resolution rule: https://flurbo.tech/api/hybrid/rules/0xeb592bba9361ff5442d54fd6dc194622fceef61dd116e90fadb27a400107e1fb. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0xd664186e715322bbc1e6adcb4d5e941c06c3cb58bfdda52938881cca72775480",
+                "contentHash": "0xe995bfa7b81a9c1a2433685f7f812ffe74d3b2a672be0f9691398383f5f3911d",
+                "questionTxHash": "0xe03b8ed0638d8f55ca10acc7528c88422625784fd1379fb9766f4d838e6eb57e"
+              }
+            },
+            {
+              "id": "flb-3-fear-greed",
+              "question": "Will the Alternative.me Crypto Fear and Greed Index value for 13 December 2026 (timestamp 1797120000), published at 00:00 UTC after the 12 December trading day, be at least 10?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-fear-greed",
+                "question": "Will the Alternative.me Crypto Fear and Greed Index value for 13 December 2026 (timestamp 1797120000), published at 00:00 UTC after the 12 December trading day, be at least 10?",
+                "source": {
+                  "id": "alternative-me-fear-greed",
+                  "publisher": "Alternative.me",
+                  "urls": [
+                    "https://api.alternative.me/fng/?limit=10"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/data",
+                    "aggregate": "only",
+                    "field": "/value",
+                    "filter": [
+                      {
+                        "path": "/timestamp",
+                        "op": "eq",
+                        "value": "1797120000"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "alternative-me-fear-greed",
+                  "period": "2026-12-13",
+                  "unit": "index points"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "10"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0x193f2db5ec45521f68cd98f2eadc7239122bcf29880239299a6c009494f14ea6",
+                "questionText": "Will the Alternative.me Crypto Fear and Greed Index value for 13 December 2026 (timestamp 1797120000), published at 00:00 UTC after the 12 December trading day, be at least 10? Resolution rule: https://flurbo.tech/api/hybrid/rules/0x193f2db5ec45521f68cd98f2eadc7239122bcf29880239299a6c009494f14ea6. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0x9561968791ee3fa664db4b14a6daf0118d8234998fff0d8c7d22d23e6b515679",
+                "contentHash": "0x05573a4d2ba54ff42ef36e3bba178e406127d6fb76e13dad5b82c559c90d8126",
+                "questionTxHash": "0x360ae3625c4bf156c66484e3a58652e56957c2ccdd9e750ee9a0d14cf1f46844"
+              }
+            },
+            {
+              "id": "flb-3-eth",
+              "question": "Will the Kraken ETHUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 1425 USD?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-eth",
+                "question": "Will the Kraken ETHUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 1425 USD?",
+                "source": {
+                  "id": "kraken-ohlc-xethzusd",
+                  "publisher": "Kraken",
+                  "urls": [
+                    "https://api.kraken.com/0/public/OHLC?pair=ETHUSD&interval=1440&since=1796947200"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/result/XETHZUSD",
+                    "aggregate": "only",
+                    "field": "/4",
+                    "filter": [
+                      {
+                        "path": "/0",
+                        "op": "eq",
+                        "value": "1797033600"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "kraken-xethzusd-close",
+                  "period": "2026-12-12",
+                  "unit": "USD"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "1425"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0xd601368b2c8d6372d65b7ee617cc07ef7b7a601f5791c642456e08ec871ce01a",
+                "questionText": "Will the Kraken ETHUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 1425 USD? Resolution rule: https://flurbo.tech/api/hybrid/rules/0xd601368b2c8d6372d65b7ee617cc07ef7b7a601f5791c642456e08ec871ce01a. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0x9aa31079adc6ab43eb4c7d690350dcdac423ac5951728623a08f5767003495aa",
+                "contentHash": "0xca55d42feb1239cfdc89ea6e3ba3b0d8b13e6eae6b58828c802d808839640995",
+                "questionTxHash": "0xdd9d824c7bf60ac99c359df004696f49cdde0051afef8a3b9198a7d5b382f05c"
+              }
+            },
+            {
+              "id": "flb-3-london-rain",
+              "question": "Will Open-Meteo's daily precipitation total for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 2.5 mm, as first captured after 13 December 2026 06:10 UTC?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-london-rain",
+                "question": "Will Open-Meteo's daily precipitation total for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 2.5 mm, as first captured after 13 December 2026 06:10 UTC?",
+                "source": {
+                  "id": "open-meteo-london-precipitation-sum",
+                  "publisher": "Open-Meteo",
+                  "urls": [
+                    "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1278&daily=precipitation_sum&timezone=Europe%2FLondon&start_date=2026-12-12&end_date=2026-12-12"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/daily/precipitation_sum/0",
+                    "aggregate": "value",
+                    "checks": [
+                      {
+                        "path": "/daily/time/0",
+                        "equals": "2026-12-12"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "open-meteo-london-precipitation-sum",
+                  "period": "2026-12-12",
+                  "unit": "mm"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "2.5"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0x3ed3b9f18977cbe444c51ca6140e9b3bbc20a6bd465396d417b06fc774d0eed7",
+                "questionText": "Will Open-Meteo's daily precipitation total for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 2.5 mm, as first captured after 13 December 2026 06:10 UTC? Resolution rule: https://flurbo.tech/api/hybrid/rules/0x3ed3b9f18977cbe444c51ca6140e9b3bbc20a6bd465396d417b06fc774d0eed7. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0x9cc6b507b1fa2b27a3ea3a87e33e2037c5a513cc7901eeb28bb72cf94e011cc9",
+                "contentHash": "0xc3c846cdfc03b938f0b39210eff3dbdccc12f5e51e8927dd60e5359ea1c782e3",
+                "questionTxHash": "0x4dd1cd5816b7bf7af01b9cb0ee16952706417e8a9981726e168fc4960d7ae48b"
+              }
+            },
+            {
+              "id": "flb-3-london-mild",
+              "question": "Will Open-Meteo's daily maximum temperature for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 9.5 degrees Celsius, as first captured after 13 December 2026 06:10 UTC?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-london-mild",
+                "question": "Will Open-Meteo's daily maximum temperature for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 9.5 degrees Celsius, as first captured after 13 December 2026 06:10 UTC?",
+                "source": {
+                  "id": "open-meteo-london-temperature-max",
+                  "publisher": "Open-Meteo",
+                  "urls": [
+                    "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1278&daily=temperature_2m_max&timezone=Europe%2FLondon&start_date=2026-12-12&end_date=2026-12-12"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/daily/temperature_2m_max/0",
+                    "aggregate": "value",
+                    "checks": [
+                      {
+                        "path": "/daily/time/0",
+                        "equals": "2026-12-12"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "open-meteo-london-temperature-max",
+                  "period": "2026-12-12",
+                  "unit": "degrees Celsius"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "9.5"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0xbf13128e7a80fb15df53db8af13a54dbe1502591b7ab1e015a8b4970463dd5c0",
+                "questionText": "Will Open-Meteo's daily maximum temperature for London (51.5074 N, 0.1278 W) on 12 December 2026, Europe/London time, be at least 9.5 degrees Celsius, as first captured after 13 December 2026 06:10 UTC? Resolution rule: https://flurbo.tech/api/hybrid/rules/0xbf13128e7a80fb15df53db8af13a54dbe1502591b7ab1e015a8b4970463dd5c0. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0xe3efc849bd05b5e125e6f69edf27eae4af9e8dfec075aac661bed7faff0ed5ce",
+                "contentHash": "0xd7ccc5a45aaad02051c8b419ab39f27d9fbba9aff3872351cc13397d1008353c",
+                "questionTxHash": "0xbc10f35a580b41e0b711f3b144adc48130fb9e877d5a8bc59bb1203d6fbbfc48"
+              }
+            },
+            {
+              "id": "flb-3-uk-carbon",
+              "question": "Will the average carbon intensity of Great Britain's electricity on 12 December 2026 UTC, as published by the National Energy System Operator Carbon Intensity API, be at most 180 gCO2/kWh, as first captured after 13 December 2026 06:10 UTC?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-uk-carbon",
+                "question": "Will the average carbon intensity of Great Britain's electricity on 12 December 2026 UTC, as published by the National Energy System Operator Carbon Intensity API, be at most 180 gCO2/kWh, as first captured after 13 December 2026 06:10 UTC?",
+                "source": {
+                  "id": "neso-carbon-intensity-daily",
+                  "publisher": "National Energy System Operator",
+                  "urls": [
+                    "https://api.carbonintensity.org.uk/intensity/stats/2026-12-12T00:00Z/2026-12-12T23:59Z"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/data/0/intensity/average",
+                    "aggregate": "value",
+                    "checks": [
+                      {
+                        "path": "/data/0/from",
+                        "equals": "2026-12-12T00:00Z"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "neso-carbon-intensity-daily-average",
+                  "period": "2026-12-12",
+                  "unit": "gCO2/kWh"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "lte",
+                  "value": "180"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0x79140adea53763fb42e9b1c98a686cad85112dc4c07a94a269da13dda0d8c471",
+                "questionText": "Will the average carbon intensity of Great Britain's electricity on 12 December 2026 UTC, as published by the National Energy System Operator Carbon Intensity API, be at most 180 gCO2/kWh, as first captured after 13 December 2026 06:10 UTC? Resolution rule: https://flurbo.tech/api/hybrid/rules/0x79140adea53763fb42e9b1c98a686cad85112dc4c07a94a269da13dda0d8c471. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0x38af81732d77128ae6bde1c35663e8e15c7ec8dd59693e2161fa29d8c447bbf9",
+                "contentHash": "0xece4e076f1b5bb469a98169896c90fe0f62885a9fa50f5269c966c99bcd991d9",
+                "questionTxHash": "0xb931ea042ad356feeabdb82f0db0d3e98493eaba5355b37a30935845e95a6ae5"
+              }
+            },
+            {
+              "id": "flb-3-dogger-wind",
+              "question": "Will Open-Meteo's daily maximum 10 m wind speed at Dogger Bank in the North Sea (54.75 N, 2.0 E) on 12 December 2026, UTC, be at least 25 km/h, as first captured after 13 December 2026 06:10 UTC?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-dogger-wind",
+                "question": "Will Open-Meteo's daily maximum 10 m wind speed at Dogger Bank in the North Sea (54.75 N, 2.0 E) on 12 December 2026, UTC, be at least 25 km/h, as first captured after 13 December 2026 06:10 UTC?",
+                "source": {
+                  "id": "open-meteo-dogger-bank-wind-max",
+                  "publisher": "Open-Meteo",
+                  "urls": [
+                    "https://api.open-meteo.com/v1/forecast?latitude=54.75&longitude=2.0&daily=wind_speed_10m_max&timezone=UTC&start_date=2026-12-12&end_date=2026-12-12"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/daily/wind_speed_10m_max/0",
+                    "aggregate": "value",
+                    "checks": [
+                      {
+                        "path": "/daily/time/0",
+                        "equals": "2026-12-12"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "open-meteo-dogger-bank-wind-max",
+                  "period": "2026-12-12",
+                  "unit": "km/h"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "25"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0x1439d91ca708a0c43b3cacdba28068fbe292d378dfcd082237450fb1fa1d51ee",
+                "questionText": "Will Open-Meteo's daily maximum 10 m wind speed at Dogger Bank in the North Sea (54.75 N, 2.0 E) on 12 December 2026, UTC, be at least 25 km/h, as first captured after 13 December 2026 06:10 UTC? Resolution rule: https://flurbo.tech/api/hybrid/rules/0x1439d91ca708a0c43b3cacdba28068fbe292d378dfcd082237450fb1fa1d51ee. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0x66f3b741bbf0ee2ad7a4e2191eaec03f79bc68fa37a07a07237bd85088cc556d",
+                "contentHash": "0x12d14af496fb61bb12b45a186abf61c48e661f0228cd97614d68b7d7bcc8644a",
+                "questionTxHash": "0xca0326d284c9b627d19ae6472f8ed73b96cf8671ce0c04310ccc475e584f4d9a"
+              }
+            },
+            {
+              "id": "flb-3-btc",
+              "question": "Will the Kraken XBTUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 46000 USD?",
+              "observationEndsAt": 1797163200,
+              "route": "reality",
+              "rule": {
+                "schema": "flurbo.settlement-rule.v1",
+                "eventId": "flb-3-btc",
+                "question": "Will the Kraken XBTUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 46000 USD?",
+                "source": {
+                  "id": "kraken-ohlc-xxbtzusd",
+                  "publisher": "Kraken",
+                  "urls": [
+                    "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=1440&since=1796947200"
+                  ],
+                  "adapter": "json-api.v2",
+                  "reader": {
+                    "select": "/result/XXBTZUSD",
+                    "aggregate": "only",
+                    "field": "/4",
+                    "filter": [
+                      {
+                        "path": "/0",
+                        "op": "eq",
+                        "value": "1797033600"
+                      }
+                    ]
+                  }
+                },
+                "observation": {
+                  "series": "kraken-xxbtzusd-close",
+                  "period": "2026-12-12",
+                  "unit": "USD"
+                },
+                "decision": {
+                  "type": "number",
+                  "operator": "gte",
+                  "value": "46000"
+                },
+                "timing": {
+                  "scheduledAt": 1797142200,
+                  "publicationCutoff": 1797163200,
+                  "correctionCutoff": 1797163200,
+                  "observationEndsAt": 1797163200,
+                  "assertionPeriod": 3600,
+                  "challengePeriod": 3600,
+                  "votingPeriod": 86400
+                },
+                "vintage": "first-observed-snapshot",
+                "missingPolicy": "resolver-timeout-void"
+              },
+              "source": {
+                "kind": "reality-sepolia",
+                "chainId": 11155111,
+                "reality": "0xaf33DcB6E8c5c4D9dDF579f53031b514d19449CA",
+                "arbitrator": "0x9E05da51D17bCd4B796E4505FCEED9135bd99964",
+                "ruleURI": "https://flurbo.tech/api/hybrid/rules/0x97782d624627237fffa16d9699a8301fac4f4d441c70e323273e8ebcafb8ca32",
+                "questionText": "Will the Kraken XBTUSD daily candle for 12 December 2026 UTC (timestamp 1797033600) close at or above 46000 USD? Resolution rule: https://flurbo.tech/api/hybrid/rules/0x97782d624627237fffa16d9699a8301fac4f4d441c70e323273e8ebcafb8ca32. Answer Invalid if the rule result is VOID.␟flurbo␟en",
+                "minTimeout": 3600,
+                "minBond": "100000000000000",
+                "openingAt": 1797163200,
+                "questionId": "0xd9ba6e606d9ed9133dc10b8a02e6c98e68af83d1e1c2e5586c37c5b3099e5a2a",
+                "contentHash": "0xffa8fa3827309978effbe111f200c5fa91bd4abb2c252f1698635dbb941f0714",
+                "questionTxHash": "0x68f37ddb2487803c1383573a0d56b57a35beb6dceb9a2763714ccbb531b68e68"
+              }
+            }
+          ]
+        },
+        "draftHash": "0x3d104efdb5c00a092a5dc94ca2596ab5abd6ce5480c3963ab3f16cf16718287b",
+        "eventHashes": [
+          "0x41a0bbe56f4a478eda3be7652b4b1a84810cab182367dc19a86980338c9c64b1",
+          "0x80045592cc6d3ca162a740528ff58b104fcb7c3e6db1ec31b0ac75edcd2f9188",
+          "0xb52169224192bc37f351343458c29e0619387d0888f5f79a09e85a2952f35e9f",
+          "0x7fc2f0974144e03134d456d1aa6680d2999c8b7da71e2f57e69fb1490965cb68",
+          "0x404b0aaf12492a14f022646304a810aa3306c1f0d8023f325dea5c5fdc169dbb",
+          "0x4eaa4b1f7605c3ba90f9e3bb2c2c2be0c05eef6c6207469b37cfd26f3e8fdf22",
+          "0x45e134be20258a0000d4bbfefe7935d6e2094c2ef29ddb5d6b41a8974563ae64",
+          "0x9c2e59a3b8feef4368682e642a47f5f854c22ecd4c082dd24dddcf8279571318"
+        ],
+        "configHash": "0x718c25301cbdc29e0a2144b8959b60b2e01c0f0204c172230fe5d23fd0bc4594",
+        "resolverConfig": "0x0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000a9012a055bd4e0edff8ce09f960291c09d5322dc3d104efdb5c00a092a5dc94ca2596ab5abd6ce5480c3963ab3f16cf16718287b000000000000000000000000000000000000000000000000000000006b1d8ba000000000000000000000000000000000000000000000000000000000000001a000000000000000000000000000000000000000000000000000000000000002c000000000000000000000000000000000000000000000000000000000000003e0000000000000000000000000a45c95f673580132f2e6f75372808162ea069d4900000000000000000000000051dd3f8ed77e49e8099b79d455f16b0bf8e120e100000000000000000000000000000000000000000000000000000000000f42400000000000000000000000000000000000000000000000000000000000000e100000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000003f480000000000000000000000000000000000000000000000000000000000076a700000000000000000000000000000000000000000000000000000000000000000841a0bbe56f4a478eda3be7652b4b1a84810cab182367dc19a86980338c9c64b180045592cc6d3ca162a740528ff58b104fcb7c3e6db1ec31b0ac75edcd2f9188b52169224192bc37f351343458c29e0619387d0888f5f79a09e85a2952f35e9f7fc2f0974144e03134d456d1aa6680d2999c8b7da71e2f57e69fb1490965cb68404b0aaf12492a14f022646304a810aa3306c1f0d8023f325dea5c5fdc169dbb4eaa4b1f7605c3ba90f9e3bb2c2c2be0c05eef6c6207469b37cfd26f3e8fdf2245e134be20258a0000d4bbfefe7935d6e2094c2ef29ddb5d6b41a8974563ae649c2e59a3b8feef4368682e642a47f5f854c22ecd4c082dd24dddcf82795713180000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000006b1e88c0000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001",
+        "liquidityAtoms": "100000000",
+        "commissionBps": 500
+      }
     }
   ]
 }
