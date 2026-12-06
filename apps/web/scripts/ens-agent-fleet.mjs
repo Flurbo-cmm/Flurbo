@@ -6,6 +6,8 @@
 //   node apps/web/scripts/ens-agent-fleet.mjs prune <label>                            (owner key)
 //   node apps/web/scripts/ens-agent-fleet.mjs evolve --min-ausd <amount> [--dry-run]   (owner key)
 //   node apps/web/scripts/ens-agent-fleet.mjs status
+//   node apps/web/scripts/ens-agent-fleet.mjs grant-issuer <address>                   (owner key; registrar role only)
+//   node apps/web/scripts/ens-agent-fleet.mjs revoke-issuer <address>                  (owner key)
 //
 // Keys come from the environment only: FLURBO_ENS_OWNER_KEY (owns the parent name) and FLURBO_ENS_AGENT_KEY
 // (the agent's own trading wallet; the same address trades on Monad and signs on Sepolia).
@@ -82,7 +84,9 @@ async function setup(parent) {
     await send(owner, { address: ENS_SEPOLIA.ethRegistry, abi: registryAbi, functionName: 'setSubregistry', args: [state.tokenId, subregistry] }, `Attach it to ${parent}`);
   }
   const manifest = loadManifest();
-  saveManifest({ schema: 'flurbo.ens-agents.v1', chainId: ENS_SEPOLIA.chainId, parent, subregistry, agents: manifest?.parent === parent ? manifest.agents : [] });
+  saveManifest({ schema: 'flurbo.ens-agents.v1', chainId: ENS_SEPOLIA.chainId, parent, owner: owner.address, subregistry,
+    fromBlock: manifest?.parent === parent && manifest.fromBlock ? manifest.fromBlock : Number(await sepoliaClient.getBlockNumber()) - 10,
+    agents: manifest?.parent === parent ? manifest.agents : [] });
   console.log(`Fleet registry for ${parent}: ${subregistry}`);
 }
 
@@ -131,7 +135,7 @@ async function spawn(label) {
   const expiresAt = BigInt(Math.floor(Date.now() / 1000) + 365 * 86400);
   const signature = await agent.signTypedData(consentTypedData({ name, recordsChainId: ENS_SEPOLIA.chainId, accountChainId: MONAD_TESTNET.chainId, account: agent.address, expiresAt }));
   const calls = fleetRecordCalls({ name, agent: agent.address, agentId, web: `${SITE}/agents/names/${name}`, proof: encodeAccountProof(expiresAt, signature),
-    context: agentContext({ strategy, markets, stats: await liveStats(agent.address) }) });
+    context: agentContext({ strategy, markets, agentId, stats: await liveStats(agent.address) }) });
   const init = encodeFunctionData({ abi: resolverAbi, functionName: 'initialize', args: [[{ account: owner.address, roleBitmap: ALL_ROLES }], calls] });
   const deployed = await send(owner, { address: ENS_SEPOLIA.factory, abi: factoryAbi, functionName: 'deployProxy',
     args: [ENS_SEPOLIA.resolverImplementation, BigInt('0x' + randomBytes(32).toString('hex')), init] }, `Deploy ${name}'s resolver with its records`);
@@ -165,7 +169,7 @@ async function publish(label) {
   const current = await readAgentProfile(sepoliaClient, entry.name, { agentId: entry.agentId });
   if (!current.resolves) fail(`${entry.name} does not resolve.`);
   const stats = await liveStats(agent.address);
-  const context = agentContext({ strategy: current.context?.strategy ?? '', markets: current.context?.markets ?? [], stats });
+  const context = agentContext({ strategy: current.context?.strategy ?? '', markets: current.context?.markets ?? [], agentId: current.registry?.agentId ?? current.context?.agentId, stats });
   await send(agent, { address: entry.resolver, abi: resolverAbi, functionName: 'setText', args: [dnsName(entry.name), CONTEXT_KEY, context] },
     `${entry.name} publishes its own stats`);
   if (has('check-forbidden')) {
@@ -208,7 +212,20 @@ async function status() {
   }
 }
 
-const commands = { setup: () => setup(arg), spawn: () => spawn(arg), publish: () => publish(arg), prune: () => prune(arg), evolve, status };
-if (!commands[command]) fail('Commands: setup <parent.eth>, spawn <label>, publish <label>, prune <label>, evolve --min-ausd N, status');
+const ROLE_REGISTRAR = 1n;
+const rolesAbi = parseAbi(['function grantRootRoles(uint256 roleBitmap, address account) returns (bool)', 'function revokeRootRoles(uint256 roleBitmap, address account) returns (bool)',
+  'function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)']);
+async function issuerRole(address, grant) {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address ?? '')) fail('Give the issuer wallet address.');
+  const manifest = requireManifest(), owner = key('FLURBO_ENS_OWNER_KEY');
+  await send(owner, { address: manifest.subregistry, abi: rolesAbi, functionName: grant ? 'grantRootRoles' : 'revokeRootRoles', args: [ROLE_REGISTRAR, address] },
+    `${grant ? 'Grant' : 'Revoke'} the registrar role ${grant ? 'to' : 'from'} ${address}`);
+  const has = await sepoliaClient.readContract({ address: manifest.subregistry, abi: rolesAbi, functionName: 'hasRootRoles', args: [ROLE_REGISTRAR, address] });
+  console.log(`${address} ${has ? 'may' : 'may not'} create names under ${manifest.parent}. It holds no other role.`);
+  if (grant) console.log(`Fund it with about 0.05 Sepolia ETH and set FLURBO_ENS_ISSUER_KEY on the server.`);
+}
+
+const commands = { 'grant-issuer': () => issuerRole(arg, true), 'revoke-issuer': () => issuerRole(arg, false), setup: () => setup(arg), spawn: () => spawn(arg), publish: () => publish(arg), prune: () => prune(arg), evolve, status };
+if (!commands[command]) fail('Commands: grant-issuer <address>, revoke-issuer <address>, setup <parent.eth>, spawn <label>, publish <label>, prune <label>, evolve --min-ausd N, status');
 try { await commands[command](); }
 catch (e) { console.log(`Stopped: ${e.shortMessage ?? e.message}`); if (e.details) console.log(e.details); process.exitCode = 1; }

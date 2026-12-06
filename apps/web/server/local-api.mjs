@@ -20,7 +20,8 @@ import {handleAlchemyWebhook, getAlchemyActivities} from './alchemy-webhook.mjs'
 import { EVIDENCE_PATH } from './oracle-integration.mjs';
 import { HYBRID_PORTFOLIO_INPUT_ERRORS } from './hybrid-portfolio.mjs';
 import { MAX_PROOF_SUBMISSION_BYTES, PROOF_CAPTURE_PATH } from './proof-captures.mjs';
-import { ensAgentDirectory } from './ens-agent-directory.mjs';
+import { ensAgentDirectory, readFleetConfig } from './ens-agent-directory.mjs';
+import { ensIssuer, sepoliaIssuerChain } from './ens-agent-issuer.mjs';
 import { fileURLToPath } from 'node:url';
 
 export function localApi({ hosts = ['localhost:18767', '127.0.0.1:18767'], store = new SessionStore(), sharedLimits = true,
@@ -44,8 +45,18 @@ export function localApi({ hosts = ['localhost:18767', '127.0.0.1:18767'], store
   }:null;
   const oraclePriceArchives=new Map();
   const hybridPriceArchives=new Map();
+  const fleetPath=fileURLToPath(new URL('../../../config/ens-agents.json',import.meta.url));
+  const agentNames=ensAgentDirectory({manifestPath:fleetPath,rpcUrl:process.env.FLURBO_SEPOLIA_RPC_URL});
+  // Names under the fleet parent, issued with a key that holds only the fleet registry's registrar role.
+  const ensNames=(()=>{
+    const fleet=readFleetConfig(fleetPath),key=process.env.FLURBO_ENS_ISSUER_KEY;
+    if(!fleet?.subregistry||!fleet?.owner)return null;
+    const issuer=key&&/^(0x)?[0-9a-fA-F]{64}$/.test(key.trim())?(()=>{const k=key.trim().startsWith('0x')?key.trim():'0x'+key.trim();
+      return ensIssuer({fleet,issuerKey:k,chain:sepoliaIssuerChain({fleet,issuerKey:k,sepoliaRpc:process.env.FLURBO_SEPOLIA_RPC_URL,monadRpc:process.env.FLURBO_TESTNET_RPC_URL,namedWallets:()=>agentNames.namedWallets()})});})():null;
+    return {issuer,directory:agentNames,parent:fleet.parent,limit:async account=>{await limits.take('ens-issue:'+account,3);await limits.take('ens-issue-service',30);}};
+  })();
   // Agents: account-isolated profiles, paper trading and user-approved proposals. Never a signer.
-  const agents=(()=>{try{return agentApi({command:store.command||null,hosted,links,localCounters:!sharedLimits,rpc:agentRpc(rpcUrl,{hosted}),previewAllows,reservedWallets,
+  const agents=(()=>{try{return agentApi({command:store.command||null,hosted,links,localCounters:!sharedLimits,rpc:agentRpc(rpcUrl,{hosted}),previewAllows,reservedWallets,ensNames,
     serviceFor:namespace=>agentServices.get(namespace)??null});}catch{return null;}})();
   // Operator-only growth metrics. Needs durable storage; members never see these numbers.
   const listedPools=()=>[...agentServices].map(([namespace,service])=>({namespace,label:labelOf(namespace),service})).filter(p=>p.service.index);
@@ -72,7 +83,6 @@ export function localApi({ hosts = ['localhost:18767', '127.0.0.1:18767'], store
     if(recentSessions.size>20_000)recentSessions.delete(recentSessions.keys().next().value);
   };
   const publicPackets=settlementPackets?settlementPacketHandler(settlementPackets):null;
-  const agentNames=ensAgentDirectory({manifestPath:fileURLToPath(new URL('../../../config/ens-agents.json',import.meta.url)),rpcUrl:process.env.FLURBO_SEPOLIA_RPC_URL});
   const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   // Hosted cookies are __Host- cookies, which a sibling *.singu.online host cannot set or overwrite. The earlier
   // names are still read, and cleared at sign-in and sign-out, so nobody is signed out by the rename.

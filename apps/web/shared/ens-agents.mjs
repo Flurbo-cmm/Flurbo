@@ -123,8 +123,9 @@ export function consentTypedData({ name, recordsChainId, accountChainId, account
   };
 }
 
-export function agentContext({ strategy, markets, stats }) {
-  const value = JSON.stringify({ schema: 'flurbo.agent.v1', strategy: String(strategy), markets: [...markets].map(String), ...(stats ? { stats } : {}) });
+export function agentContext({ strategy, markets, stats, agentId }) {
+  const value = JSON.stringify({ schema: 'flurbo.agent.v1', strategy: String(strategy), markets: [...markets].map(String),
+    ...(agentId != null ? { agentId: String(agentId) } : {}), ...(stats ? { stats } : {}) });
   if (value.length > MAX_CONTEXT) throw new Error(`Agent context is ${value.length} characters; the limit is ${MAX_CONTEXT}.`);
   return value;
 }
@@ -175,11 +176,14 @@ async function verifyConsent(client, name, chainId, account, proofHex) {
 }
 
 // Resolves an agent's public profile. agentId comes from the fleet manifest so the ENSIP-25 key can be checked.
-export async function readAgentProfile(client, name, { agentId } = {}) {
+export async function readAgentProfile(client, name, options = {}) {
+  let { agentId } = options;
   const chainId = MONAD_TESTNET.chainId;
   const text = key => resolveRecord(client, name, 'text', [key]), data = key => resolveRecord(client, name, 'data', [key]);
   const [context, web, mcp, accounts, payment, addr] = await Promise.all([text(CONTEXT_KEY), text(WEB_KEY), text(MCP_KEY),
     data(accountsKey(chainId)), data(PAYMENT_KEY), resolveRecord(client, name, 'addr', [60n])]);
+  const parsedContext = parseAgentContext(context?.value ?? '');
+  if (agentId == null && /^[0-9]{1,30}$/.test(String(parsedContext?.agentId ?? ''))) agentId = BigInt(parsedContext.agentId);
   const registryKey = agentId != null ? agentRegistrationKey(ENS_SEPOLIA.chainId, ENS_SEPOLIA.agentRegistry, agentId) : null;
   const registryRecord = registryKey ? await text(registryKey) : null;
   const listed = accounts ? decodeAccounts(accounts.value) : [];
@@ -191,7 +195,7 @@ export async function readAgentProfile(client, name, { agentId } = {}) {
   const resolver = [context, web, accounts, payment, addr].find(r => r?.resolver)?.resolver ?? null;
   return {
     name, resolves: !!address, resolver, address,
-    context: parseAgentContext(context?.value ?? ''),
+    context: parsedContext,
     endpoints: { web: web?.value || null, mcp: mcp?.value || null },
     accounts: verifiedAccounts,
     payment: payment?.value ? decodePaymentPreference(payment.value) : null,

@@ -11,6 +11,7 @@ export interface Signer {
   readonly kind: string;
   signTransaction(tx: UnsignedTransaction): Promise<string>;
   signMessage(message: string): Promise<string>;
+  signTypedData?(typed: { domain: Record<string, unknown>; types: Record<string, { name: string; type: string }[]>; primaryType: string; message: Record<string, unknown> }): Promise<string>;
 }
 
 export function localKeySigner(privateKey: string): Signer {
@@ -22,6 +23,7 @@ export function localKeySigner(privateKey: string): Signer {
     signTransaction: tx => account.signTransaction({ type: 'eip1559', chainId: tx.chainId, nonce: tx.nonce, to: tx.to as `0x${string}`, data: tx.data as `0x${string}`,
       value: tx.value, gas: tx.gas, maxFeePerGas: tx.maxFeePerGas, maxPriorityFeePerGas: tx.maxPriorityFeePerGas }),
     signMessage: message => account.signMessage({ message }),
+    signTypedData: typed => account.signTypedData(typed as any),
   };
 }
 

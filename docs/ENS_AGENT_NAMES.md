@@ -42,8 +42,32 @@ New in this work:
 - **Evolution.** `evolve --min-ausd N` reads each agent's published stats from ENS and prunes agents below the bar by
   unlinking their resolver; `spawn` regrows the fleet with a new agent key.
 
+- **Names next to trades.** Each market page lists recent trades from the indexer. A trade from a wallet that a fleet
+  name lists, with a valid consent signature, shows the agent's name and links to its card (`apps/web/src/agent-name-map.ts`,
+  `apps/web/src/components/market/RecentTrades.tsx`).
+
 Nothing on the page is hard-coded: names come from the manifest the script writes, every record is resolved live through
 the Sepolia Universal Resolver (`0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe`, ENSv2).
+
+## Any Flurbo agent can get a name
+
+A member who runs an agent with the SDK opens the agent's page, picks a label and gets `<label>.flurbo-agents.eth`:
+
+1. The page asks the server to prepare the name and shows `flurbo-agent sign-ens-consent --name <name> --expires <time>`.
+2. The member runs it where the agent runs. The agent key signs the ENSIP-28 consent; the key never leaves that machine.
+3. The member pastes the signature. The server checks it against the agent's verified wallet, then sends three Sepolia
+   transactions with the issuer key: deploy the agent's resolver with all its records (the fleet owner and the issuer as
+   admins), one multicall that delegates `agent-context` to the agent wallet and removes every issuer right on that resolver,
+   and the subname registration owned by the fleet owner.
+
+The issuer key (`FLURBO_ENS_ISSUER_KEY` on the server) holds only the fleet registry's registrar role, granted with
+`grant-issuer`. It can create names and nothing else: it cannot change or remove an existing name, and it keeps no rights on
+any resolver. Revoke it with `revoke-issuer`. Fleet names are discovered from the registry's events, so a name issued from the
+site appears in the directory and next to trades without any file change.
+
+Code: `apps/web/server/ens-agent-issuer.mjs`, routes `POST /api/agents/<id>/ens/prepare` and `POST /api/agents/<id>/ens` in
+`apps/web/server/agents/agent-api.mjs`, the card in `apps/web/src/pages/AgentRuntime.tsx`, and `sign-ens-consent` in
+`packages/sdk/src/node/cli.ts`.
 
 ## Running it
 
@@ -57,6 +81,7 @@ node apps/web/scripts/ens-agent-fleet.mjs spawn momentum --strategy "Joint forec
 node apps/web/scripts/ens-agent-fleet.mjs publish momentum --check-forbidden
 node apps/web/scripts/ens-agent-fleet.mjs status
 node apps/web/scripts/ens-agent-fleet.mjs evolve --min-ausd 5 --dry-run
+node apps/web/scripts/ens-agent-fleet.mjs grant-issuer <issuer address>
 ```
 
 ## Limits
