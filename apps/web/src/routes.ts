@@ -7,6 +7,7 @@ const loaders = {
   explainer: () => import('./pages/Explainer'),
   markets: () => import('./pages/Markets'),
   agents: () => import('./pages/Agents'),
+  agentNames: () => import('./pages/AgentNames'),
   access: () => import('./pages/AccessPage'),
   fund: () => import('./pages/FundingPage'),
   metrics: () => import('./pages/Metrics'),
