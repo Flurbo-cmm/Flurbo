@@ -42,6 +42,14 @@ const GOLDEN: Record<string, string> = {
   'hybrid-markets.json /pools/4/prepared/draft/events/5/rule': 'c3bc2a638c7abce289a0d03f523805d0f0e25516cad82f155215876770b5e66f',
   'hybrid-markets.json /pools/4/prepared/draft/events/6/rule': '382b108adf544f58c7a332719ffc278e9796ce7bc84b8d98a9b55be90891f645',
   'hybrid-markets.json /pools/4/prepared/draft/events/7/rule': '94e8a8878dab2e1632954855947db0bd47f18e04527828e56148af42521e9f86',
+  'hybrid-markets.json /pools/5/prepared/draft/events/0/rule': 'eb592bba9361ff5442d54fd6dc194622fceef61dd116e90fadb27a400107e1fb',
+  'hybrid-markets.json /pools/5/prepared/draft/events/1/rule': '193f2db5ec45521f68cd98f2eadc7239122bcf29880239299a6c009494f14ea6',
+  'hybrid-markets.json /pools/5/prepared/draft/events/2/rule': 'd601368b2c8d6372d65b7ee617cc07ef7b7a601f5791c642456e08ec871ce01a',
+  'hybrid-markets.json /pools/5/prepared/draft/events/3/rule': '3ed3b9f18977cbe444c51ca6140e9b3bbc20a6bd465396d417b06fc774d0eed7',
+  'hybrid-markets.json /pools/5/prepared/draft/events/4/rule': 'bf13128e7a80fb15df53db8af13a54dbe1502591b7ab1e015a8b4970463dd5c0',
+  'hybrid-markets.json /pools/5/prepared/draft/events/5/rule': '79140adea53763fb42e9b1c98a686cad85112dc4c07a94a269da13dda0d8c471',
+  'hybrid-markets.json /pools/5/prepared/draft/events/6/rule': '1439d91ca708a0c43b3cacdba28068fbe292d378dfcd082237450fb1fa1d51ee',
+  'hybrid-markets.json /pools/5/prepared/draft/events/7/rule': '97782d624627237fffa16d9699a8301fac4f4d441c70e323273e8ebcafb8ca32',
 };
 
 const jsonRule = (reader: any) => ({ schema: 'flurbo.settlement-rule.v1', eventId: 'event-1', question: 'Will the value be at least the threshold?',

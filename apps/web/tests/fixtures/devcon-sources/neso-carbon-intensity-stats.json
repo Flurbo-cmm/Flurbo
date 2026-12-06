@@ -1,0 +1,12 @@
+{
+  "data":[{
+    "from": "2026-12-04T00:00Z",
+    "to": "2026-12-04T23:59Z",
+    "intensity": {
+      "max": 261,
+      "average": 241,
+      "min": 205,
+      "index": "very high"
+    }
+  }]
+}
