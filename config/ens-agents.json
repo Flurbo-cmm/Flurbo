@@ -2,7 +2,9 @@
   "schema": "flurbo.ens-agents.v1",
   "chainId": 11155111,
   "parent": "flurbo-agents.eth",
+  "owner": "0xF1feA08EbBa92eD342Acc5639dB312C3694Bc391",
   "subregistry": "0x6E78bdD576bA5a3f8802B6F54692B51268D78BE6",
+  "fromBlock": 12282532,
   "agents": [
     {
       "label": "momentum",

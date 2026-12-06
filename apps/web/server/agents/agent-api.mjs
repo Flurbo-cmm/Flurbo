@@ -86,7 +86,7 @@ const recordsView = (state, now) => [...state.proposals.map(p => proposalView(p,
 
 // `previewAllows(account)` re-checks testnet approval on every headless request; `reservedWallets` are
 // operator addresses that can never become agent wallets.
-export function agentApi({ command = null, hosted = false, serviceFor, links, rpc, now = nowSeconds, previewAllows = null, reservedWallets = new Set(), localCounters = false }) {
+export function agentApi({ command = null, hosted = false, serviceFor, links, rpc, now = nowSeconds, previewAllows = null, reservedWallets = new Set(), localCounters = false, ensNames = null }) {
   if (hosted && !command) throw new Error('Durable agent storage is required when hosted');
   const store = agentStore(command ? redisBackend(command) : memoryBackend(), { unresolved: p => unresolvedProposal(p, now()) });
   const runtime = runtimeApi({ store, serviceFor, rpc, now, previewAllows, reservedWallets, links, count: localCounters ? memoryWindow() : null });
@@ -398,6 +398,11 @@ export function agentApi({ command = null, hosted = false, serviceFor, links, rp
 
   // An autonomous agent runs on the user's own infrastructure. Flurbo stores its profile, policy for the
   // runtime to read, credentials (as digests), the associated wallet and verified activity.
+  async function ensView(profile) {
+    if (!ensNames?.directory || !profile.wallet) return { available: !!ensNames?.issuer, name: null };
+    const name = await ensNames.directory.namedWallets().then(m => m.get(profile.wallet.toLowerCase()) ?? null).catch(() => null);
+    return { available: !!ensNames?.issuer, name, parent: ensNames.parent ?? null };
+  }
   function runtimeProfile(input) {
     keysExactly(input, ['kind', 'name', 'markets']);
     const { name } = profileFrom({ name: input.name, mode: 'paper' });
@@ -431,9 +436,25 @@ export function agentApi({ command = null, hosted = false, serviceFor, links, rp
     const id = parts[0];
     if (method === 'GET' && parts.length === 1) {
       const { profile, state } = await load(account, id);
-      return profile.kind === 'runtime' ? runtimeView(account, profile, state) : { profile, records: recordsView(state, now()) };
+      if (profile.kind !== 'runtime') return { profile, records: recordsView(state, now()) };
+      return { ...await runtimeView(account, profile, state), ens: await ensView(profile) };
     }
     if (method !== 'POST') fail(405, 'Method not allowed.');
+    if (parts[1] === 'ens' && (parts.length === 2 || (parts.length === 3 && parts[2] === 'prepare'))) {
+      if (!ensNames?.issuer) fail(503, 'Agent names are not available on this server.');
+      const { profile } = await load(account, id);
+      if (profile.kind !== 'runtime' || profile.status === 'archived') fail(400, 'Only an active agent you run can get a name.');
+      if (!profile.wallet) fail(400, 'Verify the agent wallet first.');
+      try {
+        if (parts.length === 3) { keysExactly(input, ['label']); return ensNames.issuer.prepare({ label: input.label, wallet: profile.wallet }); }
+        keysExactly(input, ['label', 'expiresAt', 'signature']);
+        await ensNames.limit?.(account);
+        const issued = await ensNames.issuer.issue({ label: input.label, wallet: profile.wallet, expiresAt: input.expiresAt, signature: input.signature,
+          strategy: `${profile.name}: a Flurbo agent run by its owner`, markets: profile.markets ?? [] });
+        ensNames.directory?.forget(issued.name);
+        return issued;
+      } catch (e) { if (e?.status && e?.message && !(e instanceof HttpError)) fail(e.status === 409 ? 409 : e.status === 503 ? 503 : 400, e.message); throw e; }
+    }
     if (parts.length === 2 && parts[1] === 'update') {
       const updated = await store.update(account, id, async current => {
         requireActive(current);

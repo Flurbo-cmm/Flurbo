@@ -82,7 +82,7 @@ function Header() {
             <div className="nav-links">
               {state.restoring ? <span role="status" className="nav-loading">Loading your account...</span>
                 : signedIn ? APP_LINKS.map((link) => <Link key={link.href} href={link.href} aria-current={current(link.match(location))}>{link.label}</Link>)
-                : <><a href="/#how-it-works">How it works</a><a href="/#the-idea">The idea</a></>}
+                : <><a href="/#how-it-works">How it works</a><a href="/#the-idea">The idea</a><Link href="/agents/names">Agents</Link></>}
               <Link href="/docs" aria-current={current(location === '/docs')}>Docs</Link>
             </div>
             <span className="nav-rule" aria-hidden="true" />

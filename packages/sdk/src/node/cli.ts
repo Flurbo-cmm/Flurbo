@@ -4,6 +4,8 @@ import { FlurboError } from '../errors.ts';
 import { isNamespace } from '../market.ts';
 import { agentRunner, defaultConfig, parseConfig } from './runner.ts';
 import { signerFromEnv } from './signer.ts';
+import { getAddress } from 'viem';
+import { namehash } from 'viem/ens';
 
 // flurbo-agent: a local runner for an agent on the operator's own infrastructure. It never uploads keys,
 // prints secrets or runs anything on Flurbo's servers. Closing the Flurbo dashboard does not stop it;
@@ -19,6 +21,9 @@ const HELP = `flurbo-agent <command> [--config flurbo-agent.json]
   recover              Reconcile and report existing transactions only. Starts nothing new.
   address              Print the agent wallet address from the key variable.
   sign-message --file F  Sign a Flurbo wallet association message with the agent key.
+  sign-ens-consent --name N --expires T
+                       Sign the ENSIP-28 consent that lists the agent wallet under ENS name N
+                       until unix time T. The agent page shows the exact command.
 
 Secrets come only from environment variables named in the configuration:
   api.credentialEnv (default FLURBO_AGENT_TOKEN), signer.keyEnv (default FLURBO_AGENT_PRIVATE_KEY),
@@ -64,6 +69,18 @@ export async function main(argv: string[], io = { out: (s: string) => console.lo
         const c = load(), signer = signerFromEnv(c.signer.keyEnv);
         if (!message.includes(`Agent wallet: ${signer.address}\n`)) throw new FlurboError('invalid_input', `The message is for a different wallet than ${signer.address}.`);
         io.out(await signer.signMessage(message));
+        return 0;
+      }
+      case 'sign-ens-consent': {
+        const name = flag('--name'), expires = Number(flag('--expires'));
+        if (!name || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+eth$/.test(name)) throw new FlurboError('invalid_input', 'Pass --name with the lowercase ENS name shown on the agent page.');
+        const nowSeconds = Math.floor(Date.now() / 1000);
+        if (!Number.isSafeInteger(expires) || expires < nowSeconds + 3600 || expires > nowSeconds + 2 * 365 * 86400) throw new FlurboError('invalid_input', 'Pass --expires with the unix time shown on the agent page (within two years).');
+        const c = load(), signer = signerFromEnv(c.signer.keyEnv);
+        if (!signer.signTypedData) throw new FlurboError('invalid_input', 'This signer cannot sign typed data.');
+        io.out(await signer.signTypedData({ domain: { name: 'ENS Name Owned Accounts', version: '1', chainId: 11155111 },
+          types: { Consent: [{ name: 'node', type: 'bytes32' }, { name: 'accountChainId', type: 'uint256' }, { name: 'account', type: 'address' }, { name: 'expiresAt', type: 'uint256' }] },
+          primaryType: 'Consent', message: { node: namehash(name), accountChainId: 10143n, account: getAddress(signer.address), expiresAt: BigInt(expires) } }));
         return 0;
       }
       default: io.out(HELP); return command ? 1 : 0;

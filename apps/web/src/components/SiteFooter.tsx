@@ -13,6 +13,7 @@ export default function SiteFooter({ compact = false, inverse = false }: { compa
           <Link href="/docs">Docs</Link>
           <a href="/#how-it-works">How it works</a>
           <Link href="/combinatorial-information-markets">Combinatorial information markets</Link>
+          <Link href="/agents/names">Agent directory</Link>
           <a href={PROFILES.x} rel="me noopener noreferrer" target="_blank">@flurbo_pm on X</a>
         </nav>
         <p className="footer-note">Monad testnet preview. Test assets only.</p>

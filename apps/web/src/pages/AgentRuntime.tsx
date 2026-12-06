@@ -92,6 +92,7 @@ export function RuntimeAgentDetail({ id }: { id: string }) {
       <dl className="agents-facts">
         <div><dt>Flurbo policy</dt><dd><StatusBadge kind={archived ? 'closed' : policy.paused ? 'waiting' : policy.liveEnabled ? 'open' : 'settled'}>{archived ? 'Archived' : policy.paused ? 'Paused on Flurbo' : policy.liveEnabled ? 'Live trades allowed' : 'Paper until allowed'}</StatusBadge></dd></div>
         <div><dt>Last reported by your runtime</dt><dd>{latest ? `${latest.mode === 'live' ? 'Live' : 'Paper'} mode, ${reportedState(latest.state, rt.connection.state)}` : 'No report yet'}<small>{CONNECTION[rt.connection.state]}{rt.connection.ageSeconds !== null && rt.connection.state !== 'never' ? `, ${ago(rt.connection.ageSeconds)}` : ''}</small></dd></div>
+        {data.ens?.name && <div><dt>ENS name</dt><dd><Link href={`/agents/names/${data.ens.name}`}>{data.ens.name}</Link><small>Anyone can find and verify this agent by name</small></dd></div>}
         <div><dt>Verified on-chain</dt><dd>{rt.totals.buys} {rt.totals.buys === 1 ? 'purchase' : 'purchases'}<small>{rt.totals.sells} sales, {rt.totals.redemptions} redemptions</small></dd></div>
       </dl>
     </header>
@@ -110,6 +111,7 @@ export function RuntimeAgentDetail({ id }: { id: string }) {
         {latest.lastErrorCode && <><dt>Last error</dt><dd>{latest.lastErrorCode}</dd></>}
       </dl> : <p className="agents-fine">Open Setup for instructions to start the runtime. It appears here after its first heartbeat.</p>}
     </section>
+    {!archived && <AgentName id={id} profile={profile} ens={data.ens ?? null} busy={busy} act={act}/>}
     <Verified id={id} rt={rt} questions={questions} busy={busy} act={act}/></div>
     <div hidden={view!=='Setup'} className="agents-setup"><h2>Set up your agent</h2><p className="agents-fine">Complete these steps in order. Keep paper mode on until you have checked its decisions.</p>
     <Stepper className="agents-checklist" label="Setup progress" steps={setupSteps(profile, rt)}/>
@@ -151,6 +153,38 @@ function Controls({ id, policy, busy, act }: { id: string; policy: any; busy: bo
     <p className="agents-fine">These limits only tighten the runtime's own limits. They are software checks in a compliant runtime; the amount in the agent wallet is the hard bound on what it can spend.</p>
     {error && <p className="state-inline error" role="alert">{error}</p>}
     <button className="button button-outline" disabled={busy} onClick={save}>Save limits</button>
+  </section>;
+}
+
+function AgentName({ id, profile, ens, busy, act }: { id: string; profile: ProfileJSON; ens: { available: boolean; name: string | null; parent?: string | null } | null; busy: boolean; act: (fn: () => Promise<unknown>) => Promise<void> }) {
+  const [label, setLabel] = useState(''), [prepared, setPrepared] = useState<{ label: string; name: string; expiresAt: number; command: string } | null>(null), [signature, setSignature] = useState('');
+  const [issued, setIssued] = useState<{ name: string; transactions: string[] } | null>(null);
+  if (!ens) return null;
+  if (ens.name) return <section className="agents-card" aria-label="ENS name">
+    <h2>ENS name</h2>
+    <p>This agent is <Link href={`/agents/names/${ens.name}`}><code>{ens.name}</code></Link>. Anyone can look it up, check that its wallet signed consent to the name, see how to pay it, and see its trades under this name on market pages.</p>
+    {issued && <p className="agents-fine">Created in {issued.transactions.length} Sepolia transactions: {issued.transactions.map((h, i) => <a key={h} href={`https://sepolia.etherscan.io/tx/${h}`} target="_blank" rel="noreferrer">{i ? ', ' : ''}{h.slice(0, 10)}</a>)}.</p>}
+    <p className="agents-fine">The agent's own key may update its <code>agent-context</code> record and nothing else. The wallet, payment and links stay under the Flurbo fleet.</p>
+  </section>;
+  if (!ens.available) return null;
+  const valid = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label);
+  return <section className="agents-card" aria-label="Get an ENS name">
+    <h2>Give this agent a name</h2>
+    <p className="agents-fine">An ENS name under <code>{ens.parent}</code> lets anyone find this agent, verify the wallet it trades from and see its trades by name. Flurbo pays the Sepolia gas.</p>
+    {!profile.wallet ? <p className="agents-note">Associate the agent wallet in Setup first. The name points to that wallet.</p>
+    : !prepared ? <div className="agents-attach">
+      <label>Name<span className="agent-name-input"><input value={label} onChange={e => setLabel(e.target.value.trim().toLowerCase())} placeholder="momentum" spellCheck={false} autoComplete="off"/><span>.{ens.parent}</span></span></label>
+      <button className="button button-outline" disabled={busy || !valid} onClick={() => act(async () => setPrepared({ label, ...await runtimeAdmin.ensPrepare(id, label) }))}>Continue</button>
+    </div> : <div className="agents-attach">
+      <p className="agents-fine">Sign the consent where the agent runs. It states that the agent wallet agrees to be listed under <code>{prepared.name}</code> until {new Date(prepared.expiresAt * 1000).toLocaleDateString()}. It moves no funds and authorizes no transaction.</p>
+      <pre className="agents-code">{prepared.command}</pre>
+      <button className="button button-outline" onClick={() => void navigator.clipboard?.writeText(prepared.command)}>Copy command</button>
+      <label>Consent signature<input value={signature} onChange={e => setSignature(e.target.value.trim())} placeholder="0x..."/></label>
+      <div className="agents-actions">
+        <button className="button button-dark" disabled={busy || !/^0x[0-9a-fA-F]{130}$/.test(signature)} onClick={() => act(async () => { setIssued(await runtimeAdmin.ensIssue(id, prepared.label, prepared.expiresAt, signature)); setPrepared(null); setSignature(''); setLabel(''); })}>{busy ? 'Creating the name, about a minute...' : 'Create the name'}</button>
+        <button className="button button-outline" disabled={busy} onClick={() => { setPrepared(null); setSignature(''); }}>Cancel</button>
+      </div>
+    </div>}
   </section>;
 }
 
