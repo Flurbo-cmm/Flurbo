@@ -222,3 +222,51 @@ test('a pool is not read before its first question opens', async () => {
   await h.alerts.tick();
   assert.equal(reads, 1);
 });
+
+const capture = (state: string, opensAt = at) => ({ hybrid_settlement: { lastError: null,
+  captures: { 'flb-3-0': { state, opensAt, closesAt: at + 21600 } } } });
+
+test('a window without a stored reading asks for action once after thirty minutes', async () => {
+  let clock = at + 1799;
+  const h = fixture(pool([open(), open()]), { now: () => clock });
+  h.setWorkers(capture('missing'));
+  assert.equal(await h.alerts.tick(), 'idle');
+  clock = at + 1800;
+  assert.equal(await h.alerts.tick(), 'sent 1');
+  assert.match(h.sent[0].body.subject, /^ACTION/);
+  assert.match(h.sent[0].body.text, /flb-3-0/);
+  assert.match(h.sent[0].body.text, /Void/);
+  assert.equal(await h.alerts.tick(), 'idle');
+  h.setWorkers(capture('captured'));
+  assert.equal(await h.alerts.tick(), 'idle');
+});
+
+test('a failing chain read does not silence worker errors', async () => {
+  const h = fixture(null, { readPool: async () => { throw Error('RPC down'); }, balances: async () => { throw Error('RPC down'); } });
+  h.setWorkers({ hybrid_settlement: { lastError: 'flb-3 snapshot SNAPSHOT_FAILED' } });
+  assert.equal(await h.alerts.tick(), 'sent 1');
+  assert.match(h.sent[0].body.text, /SNAPSHOT_FAILED/);
+  assert.equal(h.alerts.status().lastError, 'Hybrid alert read failed');
+});
+
+test('a storage outage does not repeat old pool updates', async () => {
+  const redis = memory();
+  let down = false;
+  const h = fixture(pool([open(), open()], { delivered: true }), { command: async (...args: [string, string]) => {
+    if (down && args[1].includes(':sent:')) throw Error('Session storage unavailable');
+    return redis.command(...args); } });
+  redis.values.set(`flurbo:hybrid-alert:v1:baseline:${record.pool.toLowerCase()}`, '1');
+  redis.values.set(`flurbo:hybrid-alert:v1:sent:delivered:${record.pool.toLowerCase()}`, '1');
+  down = true;
+  h.setWorkers({ hybrid_settlement: { lastError: 'capture CAPTURE_FAILED' } });
+  assert.equal(await h.alerts.tick(), 'sent 1');
+  assert.doesNotMatch(h.sent[0].body.text, /was delivered/);
+});
+
+test('worker errors are still sent once while storage is down', async () => {
+  const h = fixture(pool([open(), open()]), { command: async () => { throw Error('Session storage unavailable'); } });
+  h.setWorkers({ hybrid_settlement: { lastError: 'capture CAPTURE_FAILED' } });
+  assert.equal(await h.alerts.tick(), 'sent 1');
+  await h.alerts.tick();
+  assert.equal(h.sent.length, 1);
+});

@@ -3,6 +3,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { hybridSettlementCatalog } from './hybrid-settlement-worker.mjs';
 import { hybridRealitySnapshot, klerosCourtPhase, klerosCourtSnapshot, realityClaimArgs, realityReportArgs,
   verifyKlerosProxy } from './hybrid-reality.mjs';
+import { withReason } from './rpc-error.mjs';
 import { ARBITRATION_STATUS, courtAbi, KLEROS_PROXY_CODE_HASH, proxyAbi, realityAbi, SEPOLIA_REALITY } from './oracle-integration.mjs';
 
 const sepolia = defineChain({ id: 11155111, name: 'Sepolia', nativeCurrency: {
@@ -16,7 +17,7 @@ const publicErrors = new Set(['Hybrid court keeper chain mismatch', 'Sepolia kee
   'Reality answer history mismatch', 'Reality question differs from the published source',
   'Reality arbitrator is not a verified Kleros proxy', 'Reality bonds are not ready to claim']);
 const safeError = error => publicErrors.has(error?.message) ? error.message
-  : 'Hybrid court keeper source or transaction request failed';
+  : withReason('Hybrid court keeper source or transaction request failed', error);
 
 export function courtAction({ now, court, phase, voteWaitSeconds }) {
   const times = court.timesPerPeriod, elapsed = now - court.lastPeriodChange;
@@ -67,6 +68,15 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
   // executed court case never changes again, so neither costs a read.
   const active = route => !finished.has(route.id) && now() >= route.event.observationEndsAt - 300;
 
+  // Failures wait twice as long each time. A live question is retried within five minutes, because a challenge must be
+  // filed before the answer finalizes; a finalized one only has bonds left to claim and can wait an hour.
+  const retry = new Map(), settled = new Set();
+  const resting = id => (retry.get(id)?.until ?? 0) > now();
+  function failed(id) {
+    const streak = (retry.get(id)?.streak ?? 0) + 1;
+    retry.set(id, { streak, until: now() + Math.min(intervalMs / 1000 * 2 ** streak, settled.has(id) ? 3600 : 300) });
+  }
+
   async function send(suffix, build) {
     const journal = `flurbo:hybrid-court:v1:${suffix}`, saved = await command('GET', journal);
     if (saved === 'preparing') return 'pending';
@@ -103,7 +113,7 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
     }
     if (state.historyHash.toLowerCase() === zero) return true;
     await send(`${q}:claim`, async () => ({ address: getAddress(event.source.reality), abi: realityAbi,
-      functionName: 'claimWinnings', args: await realityClaimArgs(source, event, state) }));
+      functionName: 'claimWinnings', args: await realityClaimArgs(source, event, state, [route.record.answerer, account.address]) }));
   }
 
   async function withdrawCredit() {
@@ -126,6 +136,7 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
       jurorVoteIds: null };
     results.set(route.id, summary);
     if (state.finalized) {
+      settled.add(route.id);
       if (await afterFinal(route, state)) finished.add(route.id);
       return;
     }
@@ -180,30 +191,38 @@ export function hybridCourtKeeper({ pools, source, command, evidence, rpcUrl, pr
       () => courtRequest(action.kind, [disputeId]));
   }
 
+  const errorText = () => [...errors].map(([id, message]) => `${id}: ${message}`).join('; ') || null;
+
   async function tick() {
     if (running) return;
     running = true; cycles++;
+    let reached = false;
     try {
-      const due = routes.filter(active);
-      const withdrawDue = lastWithdrawAt === null || now() - lastWithdrawAt >= withdrawEverySeconds;
-      if (!due.length && !withdrawDue) { lastError = [...errors].map(([id, message]) => `${id}: ${message}`).join('; ') || null; return; }
+      const due = resting('worker') ? [] : routes.filter(route => active(route) && !resting(route.id));
+      const withdrawDue = !resting('worker') && (lastWithdrawAt === null || now() - lastWithdrawAt >= withdrawEverySeconds);
+      if (!due.length && !withdrawDue) { if (!resting('worker')) lastError = errorText(); return; }
       if (await source.getChainId() !== 11155111) throw Error('Hybrid court keeper chain mismatch');
+      reached = true; retry.delete('worker');
       for (const route of due) {
-        try { await step(route); errors.delete(route.id); }
+        try { await step(route); errors.delete(route.id); retry.delete(route.id); }
         catch (error) {
           const message = safeError(error);
           if (errors.get(route.id) !== message) console.error(`Hybrid court ${route.id}: ${message}`);
           errors.set(route.id, message);
+          failed(route.id);
         }
       }
       if (withdrawDue) {
-        try { await withdrawCredit(); errors.delete('withdraw'); lastWithdrawAt = now(); }
+        lastWithdrawAt = now();
+        try { await withdrawCredit(); errors.delete('withdraw'); }
         catch (error) { errors.set('withdraw', safeError(error)); }
       }
-      lastError = [...errors].map(([id, message]) => `${id}: ${message}`).join('; ') || null;
+      lastError = errorText();
     } catch (error) {
-      lastError = safeError(error);
-      console.error(lastError);
+      const message = safeError(error);
+      if (!reached) failed('worker');
+      if (lastError !== message) console.error(message);
+      lastError = message;
     } finally { running = false; lastFinishedAt = new Date().toISOString(); }
   }
 

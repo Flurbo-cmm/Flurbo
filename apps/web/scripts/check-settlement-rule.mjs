@@ -84,6 +84,8 @@ export async function checkRule(raw, { now = Math.floor(Date.now() / 1000), clos
     try { report.timeline = Object.fromEntries(Object.entries(settlementTimeline(rule, closesAt)).map(([k, v]) => [k, typeof v === 'number' && v > 1e9 ? iso(v) : v])); }
     catch (error) { report.status = 'invalid'; report.message = error.message; return report; }
   }
+  if (rule.timing.publicationCutoff - rule.timing.scheduledAt < 12 * 3600)
+    report.window.warning = 'The capture window is shorter than 12 hours. An outage that covers it settles the question Void.';
   for (const url of rule.source.urls) {
     if (rule.source.adapter === 'proof-http.v1') {
       if (!proofs.length) report.sources.push({ url, result: 'proof-required' });

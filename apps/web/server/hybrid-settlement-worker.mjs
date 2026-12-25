@@ -1,3 +1,4 @@
+import { withReason } from './rpc-error.mjs';
 import { createWalletClient, defineChain, getAddress, http, keccak256, parseAbi, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { prepareHybridPilot, hybridRulesHash, isLsPrepared } from '../scripts/prepare-hybrid-pilot.mjs';
@@ -69,7 +70,7 @@ const PUBLIC_ERRORS = new Map([
 export function publicHybridError(error, stage) {
   const code = PUBLIC_ERRORS.get(error?.message);
   return code ? { code, message: error.message }
-    : { code: `${stage.toUpperCase()}_FAILED`, message: 'Hybrid settlement source or transaction request failed' };
+    : { code: `${stage.toUpperCase()}_FAILED`, message: withReason('Hybrid settlement source or transaction request failed', error) };
 }
 const REJECTED = new Set(['InsufficientFundsError', 'EstimateGasExecutionError', 'IntrinsicGasTooHighError',
   'IntrinsicGasTooLowError', 'NonceTooLowError', 'NonceTooHighError', 'FeeCapTooLowError', 'ExecutionRevertedError']);
@@ -370,33 +371,59 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
     return 'submitted';
   }
 
-  async function collect(record, snapshot, fail) {
-    for (let event = 0; event < snapshot.states.length; event++) {
+  // Sources are read on their own schedule: no chain read and no pool state is needed, so an RPC outage cannot cost a
+  // capture window. A reading that cannot be stored stays here with its original time until storage accepts it.
+  const held = new Map(), captures = new Map();
+  const captureId = (record, event) => `${record.id}-${event}`;
+
+  async function store(ruleHash, id) {
+    const { readings, attempt } = held.get(id);
+    for (const reading of readings) await captureStore.put(ruleHash, reading);
+    await captureStore.recordAttempt(ruleHash, attempt);
+    held.delete(id);
+    if (attempt.ok) captures.get(id).state = 'captured';
+  }
+
+  async function collect(record, fail) {
+    for (let event = 0; event < record.prepared.draft.events.length; event++) {
+      const rule = record.prepared.draft.events[event].rule, id = captureId(record, event);
+      if (!rule) continue;
+      const at = now(), { scheduledAt, publicationCutoff } = rule.timing;
+      const open = at >= scheduledAt && at <= publicationCutoff;
+      if (!open && !held.has(id)) continue;
+      const once = rule.vintage === 'first-observed-snapshot';
+      if (!captures.has(id)) captures.set(id, { state: 'missing', opensAt: scheduledAt, closesAt: publicationCutoff });
+      const status = captures.get(id);
+      if (once && status.state === 'captured') continue;
+      const ruleHash = settlementRuleHash(rule);
       try {
-        const item = record.prepared.draft.events[event];
-        if ((item.route !== 'mechanical' && !item.rule) || Number(snapshot.states[event].phase) !== 0) continue;
-        const rule = item.rule, at = now(), ruleHash = settlementRuleHash(rule);
-        const retained = at >= rule.timing.scheduledAt && at <= rule.timing.publicationCutoff
-          && rule.vintage === 'first-observed-snapshot'
-          && (await captureStore.list(ruleHash)).some(capture => {
-            try { parseSettlementCapture(rule, capture, at); return true; } catch { return false; }
-          });
+        if (held.has(id) && (once || !open)) { await store(ruleHash, id); continue; }
+        let storageError = null;
+        const retained = once && (await captureStore.list(ruleHash).catch(error => { storageError = error; return []; }))
+          .some(capture => { try { parseSettlementCapture(rule, capture, at); return true; } catch { return false; } });
         const step = hybridCaptureStep(rule, at, retained);
+        if (step === 'retained') { status.state = 'captured'; continue; }
         if (step === 'proof-pending') {
+          if (storageError) throw storageError;
           await captureStore.recordAttempt(ruleHash, { at, ok: false, issues: ['PROOF_CAPTURE_PENDING'] });
           continue;
         }
         if (step !== 'fetch') continue;
-        const issues = [];
+        const issues = [], readings = [];
         for (const url of rule.source.urls) {
           try {
             const capture = await retrieveSettlementCapture(rule, url, { request, now });
             parseSettlementCapture(rule, capture, now());
-            await captureStore.put(ruleHash, capture);
+            readings.push(capture);
           } catch (error) { issues.push(/^[A-Z0-9_]{1,96}$/.test(error?.reason || '')
             ? error.reason : 'SOURCE_CAPTURE_FAILED'); }
         }
-        await captureStore.recordAttempt(ruleHash, { at: now(), ok: !issues.length, issues: [...new Set(issues)] });
+        const attempt = { at: now(), ok: !issues.length, issues: [...new Set(issues)] };
+        if (!readings.length) { await captureStore.recordAttempt(ruleHash, attempt); continue; }
+        held.set(id, { readings, attempt });
+        status.state = 'held';
+        await store(ruleHash, id);
+        if (!attempt.ok) status.state = 'missing';
       } catch (error) { fail(event, 'capture', error); }
     }
   }
@@ -466,7 +493,7 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
     const item = record.prepared.draft.events[event], rule = item.rule;
     const q = item.source.questionId.toLowerCase(), clock = now();
     let stored = await command('GET', observationKey(q));
-    if (!stored) {
+    if (!stored && !held.has(captureId(record, event))) {
       const ruleHash = settlementRuleHash(rule);
       const built = await buildRealityObservation({ rule, questionId: q,
         captures: await captureStore.list(ruleHash), attempt: await captureStore.latestAttempt(ruleHash),
@@ -564,7 +591,7 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
       const old = before.get(slot);
       const kept = old && old.stage === failure.stage && old.code === failure.code;
       after.set(slot, { ...failure, since: kept ? old.since : new Date().toISOString() });
-      if (!kept || old.message !== failure.message) console.error(`Hybrid settlement ${line(id, failure)}`);
+      if (!kept || old.message !== failure.message) console.error(`Hybrid settlement ${line(id.replace(/:capture$/, ''), failure)}`);
     }
     if (after.size) eventErrors.set(id, after); else eventErrors.delete(id);
   }
@@ -574,7 +601,9 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
     running = true; cycles++;
     try {
       for (const record of pools) {
-        const t = now();
+        const t = now(), captureFailures = new Map();
+        await collect(record, (event, stage, error) => captureFailures.set(String(event), { event, stage, ...publicHybridError(error, stage) }));
+        remember(`${record.id}:capture`, captureFailures);
         if (t < startsAt(record) || (quietUntil.get(record.id) ?? 0) > t) continue;
         const failures = new Map();
         const fail = (event, stage, error) => failures.set(event === null ? 'pool' : String(event),
@@ -583,7 +612,6 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
         try {
           snapshot = await readHybridSnapshot(record, market);
           if (!snapshot.delivered && !snapshot.resolved) {
-            await collect(record, snapshot, fail);
             let monadSent = false;
             for (const action of nextHybridActions(snapshot)) {
               const event = action.event ?? null, item = event === null ? null : record.prepared.draft.events[event];
@@ -624,8 +652,8 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
         catch (error) { failures.set('pool', { event: null, stage: 'withdraw', ...publicHybridError(error, 'withdraw') }); }
         remember('answerer', failures);
       }
-      lastError = [...pools.map(record => record.id), 'answerer'].filter(id => eventErrors.has(id))
-        .flatMap(id => [...eventErrors.get(id).values()].map(failure => line(id, failure))).join('; ') || null;
+      lastError = [...pools.flatMap(record => [record.id, `${record.id}:capture`]), 'answerer'].filter(id => eventErrors.has(id))
+        .flatMap(id => [...eventErrors.get(id).values()].map(failure => line(id.replace(/:capture$/, ''), failure))).join('; ') || null;
     } catch (error) {
       lastError = publicHybridError(error, 'worker').message;
       console.error(lastError);
@@ -637,7 +665,8 @@ export function hybridSettlementWorker({ pools, market, source, command, archive
     stop() { if (timer) clearInterval(timer); timer = null; },
     status() { return { enabled: Boolean(timer), running, cycles, pools: pools.length,
       proposer: proposer.address, relay: relay.address, answerer: answerer?.address ?? null,
-      answers: Object.fromEntries(answers), sweeps: Object.fromEntries(sweeps), lastError, lastFinishedAt,
+      answers: Object.fromEntries(answers), sweeps: Object.fromEntries(sweeps),
+      captures: Object.fromEntries([...captures].map(([id, capture]) => [id, { ...capture }])), lastError, lastFinishedAt,
       events: Object.fromEntries([...eventErrors].map(([id, failures]) => [id, Object.fromEntries(
         [...failures].map(([slot, { stage, code, since }]) => [slot, { stage, code, since }]))])) }; },
   };

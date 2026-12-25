@@ -597,3 +597,68 @@ test('answer wallet Reality credit is checked at most once an hour', async () =>
   await worker.tick();
   assert.equal(checks, 2);
 });
+
+function captureFixture() {
+  const fixture = workerFixture({ capturesFor: () => [] });
+  const stored = new Map<string, any[]>(), control = { storage: true, fetched: 0 };
+  const guard = () => { if (!control.storage) throw Error('Session storage unavailable'); };
+  const captureStore = {
+    list: async (hash: string) => { guard(); return stored.get(hash) || []; },
+    put: async (hash: string, capture: any) => { guard(); stored.set(hash, [...(stored.get(hash) || []), capture]); return {}; },
+    recordAttempt: async () => { guard(); return true; }, latestAttempt: async () => { guard(); return null; } };
+  const request = async (url: string) => {
+    control.fetched++;
+    const body = Buffer.from('{"value":4.25}');
+    return { status: 200, redirected: false, url, body: (async function* () { yield body; })(),
+      headers: { has: () => false, get: (name: string) => name === 'content-type' ? 'application/json' : null } };
+  };
+  let clock = at + 60;
+  const worker = fixture.build({ captureStore, request, now: () => clock });
+  const run = async (ticks: number) => { for (let i = 0; i < ticks; i++) { await worker.tick(); clock += 120; } };
+  return { ...fixture, worker, stored, control, run, setClock: (t: number) => { clock = t; } };
+}
+
+test('sources are captured while the Monad RPC is down', async () => {
+  const f = captureFixture();
+  f.market.readContract = async () => { throw Error('quota'); };
+  await f.run(1);
+  assert.equal(f.stored.size, 2);
+  assert.equal(f.worker.status().captures['objective-test-0'].state, 'captured');
+  assert.match(f.worker.status().lastError || '', /SNAPSHOT_FAILED/);
+  await f.run(5);
+  assert.equal(f.control.fetched, 2, 'a stored first reading is not fetched again');
+});
+
+test('a reading taken while storage is down is held and stored with its own time', async () => {
+  const f = captureFixture();
+  f.control.storage = false;
+  await f.run(3);
+  assert.equal(f.control.fetched, 2);
+  assert.equal(f.stored.size, 0);
+  assert.equal(f.worker.status().captures['objective-test-0'].state, 'held');
+  assert.match(f.worker.status().lastError || '', /capture CAPTURE_FAILED/);
+  f.setClock(at + 3700);
+  f.control.storage = true;
+  await f.run(1);
+  assert.equal(f.stored.size, 2);
+  for (const [capture] of f.stored.values()) assert.equal(capture.fetchedAt, at + 60);
+  assert.equal(f.worker.status().captures['objective-test-0'].state, 'captured');
+});
+
+test('no answer is built while a held reading is not stored yet', async () => {
+  const f = captureFixture();
+  f.control.storage = false;
+  await f.run(1);
+  f.setClock(at + 3700);
+  await f.run(1);
+  assert.equal(f.writes.length, 0);
+  assert.equal([...f.redis.values.keys()].some(key => key.endsWith(':observation')), false);
+});
+
+test('a source that cannot be read is reported as missing', async () => {
+  const f = captureFixture();
+  const worker = f.build({ request: async () => { throw Error('down'); }, now: () => at + 60 });
+  await worker.tick();
+  assert.deepEqual(worker.status().captures['objective-test-0'],
+    { state: 'missing', opensAt: at, closesAt: at + 3600 });
+});

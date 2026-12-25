@@ -346,3 +346,39 @@ test('keeper Reality credit is checked at most once an hour', async () => {
   await worker.tick();
   assert.equal(checks(), 2);
 });
+
+test('a bond claim that keeps failing backs off to an hour and names the RPC reason', async () => {
+  const { build, source } = fixture({ finalized: true });
+  let scans = 0;
+  source.getLogs = async () => { scans++; throw Object.assign(Error('https://secret.example/abc'), { details: 'eth_getLogs is limited to a 5 range' }); };
+  let clock = at + 3700;
+  const worker = build({ now: () => clock });
+  for (let minute = 0; minute < 240; minute++) { await worker.tick(); clock += 60; }
+  assert.ok(scans <= 20, `two questions scanned ${scans} times in four hours`);
+  assert.match(worker.status().lastError || '', /RPC_LOG_RANGE/);
+  assert.doesNotMatch(worker.status().lastError || '', /secret/);
+});
+
+test('a question that is still open is retried within five minutes of a failure', async () => {
+  const { build, source, writes } = fixture();
+  const read = source.readContract;
+  let broken = true;
+  source.readContract = async (input: any) => { if (broken && input.functionName === 'getBond') throw Error('down'); return read(input); };
+  let clock = at + 3700;
+  const worker = build({ now: () => clock });
+  for (let minute = 0; minute < 30; minute++) { await worker.tick(); clock += 60; }
+  broken = false;
+  for (let minute = 0; minute < 5; minute++) { await worker.tick(); clock += 60; }
+  assert.deepEqual(names(writes), ['requestArbitration']);
+  assert.equal(worker.status().lastError, null);
+});
+
+test('an unreachable RPC is not called every minute', async () => {
+  const { build, source } = fixture();
+  let calls = 0;
+  source.getChainId = async () => { calls++; throw Error('down'); };
+  let clock = at + 3700;
+  const worker = build({ now: () => clock });
+  for (let minute = 0; minute < 60; minute++) { await worker.tick(); clock += 60; }
+  assert.ok(calls <= 15, `${calls} calls in an hour`);
+});

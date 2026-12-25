@@ -1,4 +1,4 @@
-import { decodeAbiParameters, encodeFunctionData, formatEther, getAddress, keccak256, parseAbiParameters, parseEther } from 'viem';
+import { decodeAbiParameters, encodeFunctionData, encodePacked, formatEther, getAddress, keccak256, parseAbiParameters, parseEther } from 'viem';
 import { answerEvent, ARBITRATION_STATUS, courtAbi, hybridArbitrator, KLEROS_PROXY_CODE_HASH, proxyAbi, realityAbi,
   SEPOLIA_KLEROS_LIQUID, SEPOLIA_REALITY } from './oracle-integration.mjs';
 
@@ -177,9 +177,20 @@ export async function klerosCourtPhase(source, court) {
     nextDelayed: Number(nextDelayed), lastDelayed: Number(lastDelayed) };
 }
 
-export async function realityClaimArgs(source, event, state) {
+// A question answered once, by a wallet we know, needs no log scan: its history hash commits to that one answer.
+function singleAnswer(state, answerers) {
+  if (!state.bondWei || !state.bestAnswer) return null;
+  const bond = BigInt(state.bondWei);
+  const user = answerers.find(candidate => candidate && same(state.historyHash, keccak256(encodePacked(
+    ['bytes32', 'bytes32', 'uint256', 'address', 'bool'], [zero, state.bestAnswer, bond, getAddress(candidate), false]))));
+  return user ? [state.questionId, [zero], [getAddress(user)], [bond], [state.bestAnswer]] : null;
+}
+
+export async function realityClaimArgs(source, event, state, answerers = []) {
   if (!state.finalized || same(state.historyHash, zero))
     throw Error('Reality bonds are not ready to claim');
+  const single = singleAnswer(state, answerers);
+  if (single) return single;
   const logs = await answerHistory(source, event);
   const current = logs.findLastIndex(log => same(log.history_hash, state.historyHash));
   if (current < 0) throw Error('Reality answer history mismatch');
@@ -198,7 +209,7 @@ export async function realityClaimArgs(source, event, state) {
 }
 
 export async function hybridRealityClaimAction(source, event, owner, state) {
-  const args = await realityClaimArgs(source, event, state);
+  const args = await realityClaimArgs(source, event, state, [owner]);
   if (!args[2].some(user => same(user, owner))) throw Error('This wallet did not post an answer bond');
   await source.simulateContract({ address: getAddress(state.reality), abi: realityAbi,
     functionName: 'claimWinnings', args, account: getAddress(owner) });
