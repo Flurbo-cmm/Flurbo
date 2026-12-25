@@ -32,6 +32,12 @@
 .board-search input::-webkit-search-cancel-button { display: none; }
 .board-search kbd { position: absolute; right: 8px; pointer-events: none; }
 .board-toolbar .segmented button { min-height: 30px; font-size: 13px; padding: 0 12px; }
+.board-toolbar .board-sort { flex: none; }
+.board-pools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; }
+.board-pools button { display: inline-flex; align-items: center; gap: 8px; max-width: 260px; min-height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-control); background: var(--surface); color: var(--ink-2); font-size: 13px; }
+.board-pools button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-pools button:hover { border-color: var(--ink); color: var(--ink); }
+.board-pools button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
 .board-sort-toggle { display: none; }
 .board-fresh { margin-left: auto; font: 400 12px/1 var(--font-num); color: var(--ink-3); white-space: nowrap; }
 .board-refresh { min-height: 36px; }
@@ -120,6 +126,7 @@
   .board-search { min-width: 0; }
   .board-search kbd { display: none; }
   .board-status { grid-column: 1 / -1; grid-row: 2; display: grid; width: 100%; }
+  .board-pools button { max-width: 168px; }
   .board-refresh { width: var(--control-md); padding: 0; }
   .board-refresh-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .board-legend { display: none; }
@@ -133,7 +140,7 @@
   .tile-prices { grid-column: 2; grid-row: 1 / 3; grid-template-columns: 1fr; align-content: center; gap: 3px; }
   .px { min-height: 28px; padding: 0 6px; font-size: 11px; }
   .px .price { font-size: 13px; }
-  .tile-result { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 11px; }
+  .tile-result { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 11px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   .board-foot { justify-content: center; min-height: 48px; margin-top: 8px; }
   .board-count { display: none; }
 }

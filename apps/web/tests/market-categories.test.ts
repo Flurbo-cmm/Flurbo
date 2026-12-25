@@ -49,3 +49,11 @@ test('board query reads safely and writes only non-default values', () => {
   assert.deepEqual(readBoardQuery(writeBoardQuery(query)), query);
   assert.equal(writeBoardQuery({ ...defaults, page: 2 } as any), '?page=2');
 });
+
+test('the pool filter and oldest order live in the URL and a malformed pool is ignored', () => {
+  const pool = '0x' + 'ab'.repeat(20), text = `?status=settled&sort=oldest&pool=${pool}`;
+  const query = readBoardQuery(text);
+  assert.equal(query.pool, pool); assert.equal(query.sort, 'oldest');
+  assert.equal(writeBoardQuery(query), text);
+  assert.equal('pool' in readBoardQuery('?pool=0x12'), false);
+});

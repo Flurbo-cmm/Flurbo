@@ -1,5 +1,5 @@
 import {type HybridMarket,type HybridMarketSummary,type OracleMarket,type OracleMarketSummary} from './market-directory.ts';
-import {categorize,type BoardQuery,type CategorySlug} from './market-categories.ts';
+import {categorize,type BoardQuery,type BoardSort,type CategorySlug} from './market-categories.ts';
 
 export type BoardKind='oracle'|'hybrid';
 export type SnapshotRow={key:string;groupKey:string;groupLabel:string;category:CategorySlug;kind:BoardKind;path:string;kindLabel:string;question:string;closesAt:number;status:string;prices:{yes:string|null;no:string|null}|null;priceAt:number|null;combinable:boolean;linkedCount:number;payoutNote:string};
@@ -28,21 +28,37 @@ export function buildBoardRows({oracleMarkets,oracleData,hybridMarkets,hybridDat
 }
 
 const STATUS_LABEL={open:'Open',closed:'Closed',settled:'Settled',all:'All'} as const;
-const rank=(status:string)=>status==='Open'?0:status==='Closed'?1:2;
+const rank=(status:string)=>status==='Open'?0:status==='Closed'?1:status==='Unavailable'?2:3;
 
+const poolOf=(row:SnapshotRow)=>row.groupKey.slice(row.groupKey.indexOf(':')+1);
+
+// Open questions run soonest close first; everything already closed runs latest first unless the oldest are asked for.
 // Watchlist shows pinned markets in any status; every other category applies the status filter.
 export function filterBoardRows<R extends SnapshotRow>(rows:R[],query:BoardQuery,watchlist:ReadonlySet<string>):R[]{
   const status=STATUS_LABEL[query.status],search=query.q.toLowerCase();
-  return rows.filter(r=>(query.category==='watchlist'?watchlist.has(r.key):(query.category==='all'||r.category===query.category)&&(status==='All'||r.status===status))&&r.question.toLowerCase().includes(search)).sort((a,b)=>{
+  return rows.filter(r=>(query.category==='watchlist'?watchlist.has(r.key):(query.category==='all'||r.category===query.category)&&(status==='All'||r.status===status))&&(!query.pool||poolOf(r)===query.pool)&&r.question.toLowerCase().includes(search)).sort((a,b)=>{
     const difference=rank(a.status)-rank(b.status);if(difference)return difference;
-    return query.sort==='name'?a.question.localeCompare(b.question):a.closesAt-b.closesAt;
+    if(query.sort==='name')return a.question.localeCompare(b.question);
+    return a.status==='Open'||query.sort==='oldest'?a.closesAt-b.closesAt:b.closesAt-a.closesAt;
   });
+}
+
+export type PoolOption={pool:string;label:string;count:number};
+
+// The pools with questions under the current category and status, in board order.
+export function poolOptions(rows:SnapshotRow[],query:BoardQuery,watchlist:ReadonlySet<string>):PoolOption[]{
+  const options=new Map<string,PoolOption>();
+  for(const row of filterBoardRows(rows,{...query,q:'',sort:'closing',pool:undefined},watchlist)){
+    const pool=poolOf(row),option=options.get(pool)??{pool,label:row.groupLabel,count:0};
+    option.count+=1;options.set(pool,option);
+  }
+  return [...options.values()];
 }
 
 export type PoolGroup={groupKey:string;label:string;count:number;open:number;closesAt:number;webPath:string|null;rows:SnapshotRow[]};
 
-// One entry per pool, soonest close first. Only a hybrid pool with several questions has a connections page.
-export function groupRows(rows:SnapshotRow[]):PoolGroup[]{
+// One entry per pool, soonest close first, or in the order of already sorted board rows when their sort is given. Only a hybrid pool with several questions has a connections page.
+export function groupRows(rows:SnapshotRow[],sort?:BoardSort):PoolGroup[]{
   const groups=new Map<string,PoolGroup>();
   for(const row of rows){
     const group=groups.get(row.groupKey)??{groupKey:row.groupKey,label:row.groupLabel,count:0,open:0,closesAt:row.closesAt,webPath:null,rows:[]};
@@ -51,5 +67,5 @@ export function groupRows(rows:SnapshotRow[]):PoolGroup[]{
     group.closesAt=Math.min(group.closesAt,row.closesAt);
     groups.set(row.groupKey,group);
   }
-  return [...groups.values()].map(group=>({...group,webPath:group.rows[0].kind==='hybrid'&&group.count>1?group.rows[0].path.replace(/\/\d+$/,'/web'):null})).sort((a,b)=>a.closesAt-b.closesAt||a.label.localeCompare(b.label));
+  return [...groups.values()].map(group=>({...group,webPath:group.rows[0].kind==='hybrid'&&group.count>1?group.rows[0].path.replace(/\/\d+$/,'/web'):null})).sort((a,b)=>sort==='name'?a.label.localeCompare(b.label):sort?0:a.closesAt-b.closesAt||a.label.localeCompare(b.label));
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildBoardRows, filterBoardRows, groupRows, rowFromSnapshot, toSnapshotRow } from '../src/market-board-rows.ts';
+import { buildBoardRows, filterBoardRows, groupRows, poolOptions, rowFromSnapshot, toSnapshotRow } from '../src/market-board-rows.ts';
 import { readBoardQuery } from '../src/market-categories.ts';
 
 const now = 1_800_000_000_000, nowS = now / 1000;
@@ -69,6 +69,40 @@ test('filters match the status, search and sort rules plus category and watchlis
   assert.deepEqual(filterBoardRows(rows, q('?sort=name'), new Set()).map(r => r.question), ['Will it rain on Saturday?', 'Will the block contain a transaction?', 'Will the night market open?']);
   assert.deepEqual(filterBoardRows(rows, q('?category=crypto&status=all'), new Set()).map(r => r.key), [keys.n0, keys.n1]);
   assert.deepEqual(filterBoardRows(rows, q('?category=watchlist'), new Set([keys.c1, keys.a1])).map(r => r.key), [keys.a1, keys.c1]);
+});
+
+const old = '0x' + '77'.repeat(20), recent = '0x' + '88'.repeat(20), upcoming = '0x' + '99'.repeat(20);
+function history() {
+  const markets = [hybrid(old, 'October pool', 0, 'Will B happen?', 'reality', nowS - 90_000), hybrid(old, 'October pool', 1, 'Will A happen?', 'reality', nowS - 90_000),
+    hybrid(recent, 'December pool', 0, 'Will C happen?', 'reality', nowS - 100), hybrid(recent, 'December pool', 1, 'Will D happen?', 'reality', nowS - 100),
+    hybrid(upcoming, 'January pool', 0, 'Will E happen?', 'reality', nowS + 9000), hybrid(night, 'Tonight pool', 0, 'Will F happen?', 'reality', nowS + 100)];
+  const hybridData = Object.fromEntries(markets.map(m => [m.id, { schema: 'flurbo.hybrid-market.v1', id: m.id, pool: m.pool, marketNow: nowS, funded: true, resolved: m.closesAt < nowS, prices: { yes: null, no: null } }]));
+  return buildBoardRows({ oracleMarkets: [], oracleData: {}, hybridMarkets: markets, hybridData, now } as any);
+}
+const letters = (rows: { question: string }[]) => rows.map(r => r.question[5]).join('');
+const board = (search: string) => filterBoardRows(history(), readBoardQuery(search), new Set());
+
+test('settled questions show the latest first and open ones the soonest first', () => {
+  assert.equal(letters(board('?status=settled')), 'CDBA');
+  assert.equal(letters(board('?status=settled&sort=oldest')), 'BACD');
+  assert.equal(letters(board('?status=settled&sort=name')), 'ABCD');
+  assert.equal(letters(board('')), 'FE');
+  assert.equal(letters(board('?sort=oldest')), 'FE');
+  assert.equal(letters(board('?status=all')), 'FECDBA');
+});
+
+test('a pool filter keeps one pool and the options follow the status, latest first', () => {
+  assert.equal(letters(board(`?status=settled&pool=${old}`)), 'BA');
+  assert.equal(letters(board(`?pool=${old}`)), '');
+  assert.deepEqual(poolOptions(history(), readBoardQuery(`?status=settled&q=nothing&pool=${old}`), new Set()),
+    [{ pool: recent, label: 'December pool', count: 2 }, { pool: old, label: 'October pool', count: 2 }]);
+});
+
+test('pools on the board follow the order of their questions', () => {
+  const labels = (search: string) => groupRows(board(search), readBoardQuery(search).sort).map(group => group.label);
+  assert.deepEqual(labels('?status=settled'), ['December pool', 'October pool']);
+  assert.deepEqual(labels('?status=all'), ['Tonight pool', 'January pool', 'December pool', 'October pool']);
+  assert.deepEqual(labels('?status=all&sort=name'), ['December pool', 'January pool', 'October pool', 'Tonight pool']);
 });
 
 test('snapshot rows round trip without functions and rebuild the same links', () => {

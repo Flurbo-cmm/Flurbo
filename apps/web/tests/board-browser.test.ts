@@ -7,13 +7,16 @@ import { owner } from './pool-fixture.ts';
 const skip = !process.env.FLURBO_TEST_PLAYWRIGHT;
 const ORIGIN = 'https://flurbo.singu.online';
 
-async function setup(viewport: { width: number; height: number }) {
+async function setup(viewport: { width: number; height: number }, settled = false) {
   const { chromium } = await import(pathToFileURL(process.env.FLURBO_TEST_PLAYWRIGHT!).href);
   const browser = await chromium.launch({ headless: true, executablePath: process.env.FLURBO_TEST_BROWSER });
   const errors: string[] = [], now = Math.floor(Date.now() / 1000), closesAt = now + 86400;
   // Thirteen hybrid pools of four questions; uncatalogued pools fall in Other.
   const hybridMarkets = Array.from({ length: 13 }, (_, i) => '0x' + (0x20 + i).toString(16).padStart(2, '0').repeat(20)).flatMap((pool, i) => [0, 1, 2, 3].map(eventIndex =>
     ({ id: `${pool}-${eventIndex}`, pool, poolTitle: `Collection ${i + 1}`, eventIndex, question: `Test event ${eventIndex + 1} in collection ${i + 1}?`, route: 'mechanical', closesAt, observationEndsAt: closesAt + 3600 })));
+  // The first three pools can be settled history; the third closed last.
+  const past = (pool: string) => settled ? hybridMarkets.findIndex(m => m.pool === pool) / 4 : 99;
+  if (settled) for (const m of hybridMarkets) if (past(m.pool) < 3) { m.closesAt = now - (3 - past(m.pool)) * 86400; m.observationEndsAt = m.closesAt + 3600; }
   // A catalogued crypto pool, so the oracle market is alone in its category.
   const oraclePool = '0x8301d8de76528cd2e0965b21b7e0d926c30c5932';
   const oracleMarkets = [{ id: 'oracle-board-0', pool: oraclePool, poolTitle: 'Source pool', eventIndex: 0, question: 'Will the source block be even?', closesAt: closesAt + 600, observationEndsAt: closesAt + 1200 }];
@@ -26,7 +29,7 @@ async function setup(viewport: { width: number; height: number }) {
     if (path === '/api/market-directory') return route.fulfill({ json: { schema: 'flurbo.market-directory.v1', markets: [], oracleMarkets, hybridMarkets } });
     if (path === '/api/oracle/oracle-board-0/market') return route.fulfill({ json: { schema: 'flurbo.oracle-market.v1', id: 'oracle-board-0', pool: oraclePool, marketNow: Math.floor(Date.now() / 1000), funded: true, resolved: false, prices: { yes: '450000', no: '550000' } } });
     const market = hybridMarkets.find(m => path === `/api/hybrid/${m.id}/market`);
-    if (market) return route.fulfill({ json: { schema: 'flurbo.hybrid-market.v1', id: market.id, pool: market.pool, marketNow: Math.floor(Date.now() / 1000), funded: true, resolved: false, prices: { yes: '450000', no: '550000' } } });
+    if (market) return route.fulfill({ json: { schema: 'flurbo.hybrid-market.v1', id: market.id, pool: market.pool, marketNow: Math.floor(Date.now() / 1000), funded: true, resolved: past(market.pool) < 3, prices: { yes: '450000', no: '550000' } } });
     if (path.startsWith('/api/')) return route.fulfill({ status: 503, json: { error: 'Unused fixture endpoint' } });
     const relative = path.startsWith('/assets/') ? path.slice(1) : 'index.html';
     return route.fulfill({ body: await readFile(new URL('../dist/' + relative, import.meta.url)), contentType: relative.endsWith('.js') ? 'text/javascript' : relative.endsWith('.css') ? 'text/css' : relative.endsWith('.woff2') ? 'font/woff2' : 'text/html' });
@@ -136,4 +139,35 @@ test('the Pools view groups the board by pool and remembers the choice', { skip 
     await page.locator('.market-card').first().waitFor();
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+test('settled questions open on the latest and filter by pool, also on a return visit', { skip }, async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+    const { browser, page, errors } = await setup(viewport, true);
+    const first = () => page.locator('.market-card .tile-q').first().innerText();
+    try {
+      await page.goto(ORIGIN + '/markets?status=settled');
+      await ready(page);
+      await page.waitForFunction(() => document.querySelector('.board-region [aria-live]')?.textContent?.startsWith('12 '));
+      assert.match(await first(), /collection 3/);
+      await page.waitForFunction(() => !(document.querySelector('.board-refresh') as HTMLButtonElement).disabled);
+      await page.reload();
+      await ready(page);
+      assert.match(await first(), /collection 3/);
+      const pools = page.getByRole('group', { name: 'Pool', exact: true });
+      assert.deepEqual(await pools.getByRole('button').evaluateAll((buttons: HTMLElement[]) => buttons.map(b => b.textContent)), ['All pools', 'Collection 3 4', 'Collection 2 4', 'Collection 1 4']);
+      await pools.getByRole('button', { name: 'Collection 1' }).click();
+      await page.waitForURL((url: URL) => new URL(url).searchParams.has('pool'));
+      await page.waitForFunction(() => document.querySelectorAll('.market-card').length === 4);
+      assert.match(await first(), /collection 1/);
+      await pools.getByRole('button', { name: 'All pools' }).click();
+      if (viewport.width > 900) await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'Oldest' }).click();
+      else await page.getByRole('button', { name: 'Sort: Latest' }).click();
+      await page.waitForURL((url: URL) => new URL(url).searchParams.get('sort') === 'oldest');
+      await page.waitForFunction(() => /collection 1/.test(document.querySelector('.market-card .tile-q')?.textContent ?? ''));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (process.env.FLURBO_SHOTS) await page.screenshot({ path: `${process.env.FLURBO_SHOTS}/settled-${viewport.width}.png` });
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  }
 });

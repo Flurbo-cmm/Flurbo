@@ -104,8 +104,8 @@ function MarketDirectory({directory,snapshot}:{directory:MarketDirectoryData|nul
   useEffect(()=>{
     if(!directory)return;
     const c=new AbortController(),queue:[string,OracleMarket|HybridMarket][]= [...oracleMarkets.map(m=>['oracle',m] as [string,OracleMarket]),...hybridMarkets.map(m=>['hybrid',m] as [string,HybridMarket])];setLoading(true);setFailed([]);
-    // The active category's pools load first; four at a time.
-    queue.sort((a,b)=>Number(poolCategory(b[0],b[1])===categoryRef.current)-Number(poolCategory(a[0],a[1])===categoryRef.current));
+    // The active category's pools load first, latest close first; four at a time.
+    queue.sort((a,b)=>Number(poolCategory(b[0],b[1])===categoryRef.current)-Number(poolCategory(a[0],a[1])===categoryRef.current)||b[1].closesAt-a[1].closesAt);
     // Four questions at a time. One unavailable pool never hides the others.
     void Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{
       while(queue.length&&!c.signal.aborted){const [kind,item]=queue.shift()!,key=kind==='oracle'?`oracle:${(item as OracleMarket).id}`:`hybrid:${(item as HybridMarket).id}`;
@@ -136,7 +136,9 @@ function MarketDirectory({directory,snapshot}:{directory:MarketDirectoryData|nul
   const rows=useMemo(()=>{
     if(!validSnapshot)return built;
     const loaded=new Set(built.map(r=>r.groupKey));
-    return [...built,...validSnapshot.rows.filter(r=>!loaded.has(r.groupKey)&&!failed.includes(r.groupKey)&&!failed.includes(r.key)).map(rowFromSnapshot)];
+    // Settlement is final, so a question last seen settled stays settled until its own data arrives.
+    const settled=new Map(validSnapshot.rows.filter(r=>r.status==='Settled').map(r=>[r.key,r]));
+    return [...built.map(r=>{const saved=r.priceAt===null?settled.get(r.key):undefined;return saved?rowFromSnapshot(saved):r;}),...validSnapshot.rows.filter(r=>!loaded.has(r.groupKey)&&!failed.includes(r.groupKey)&&!failed.includes(r.key)).map(rowFromSnapshot)];
   },[built,validSnapshot,failed]);
   const deltas=useMemo(()=>{const map=new Map<string,bigint>();if(!seen)return map;for(const r of built){const d=priceDelta(seen[r.key]?.yes,r.prices?.yes);if(d)map.set(r.key,d.atoms);}return map;},[built,seen]);
   const latest=useRef(built);latest.current=built;

@@ -161,7 +161,7 @@ export default function Docs() {
           <ul>
             <li><strong>Each tile</strong> shows its pool, the question, its status (Open, Closes soon, Closed or Settled), the time to close, how many questions share its pool, and the cost of one Yes or No share.</li>
             <li><strong>Prices</strong> are the cost of one share in test AUSD, including the pool's commission and the small price impact of buying it. That is why Yes and No add up to more than 1. A price older than a minute is dimmed until the next refresh.</li>
-            <li><strong>Filters</strong>: categories across the top, search, status (Open, Closed, Settled, All) and sort (Closing soon, A to Z). Refresh prices reads every pool again.</li>
+            <li><strong>Filters</strong>: categories across the top, search, status (Open, Closed, Settled, All) and pool, and sort (Closing soon or A to Z). Closed and settled questions show the latest first, and can be switched to the oldest. Refresh prices reads every pool again.</li>
             <li><strong>Watchlist</strong>: the star keeps a market in your Watchlist category in this browser.</li>
             <li><strong>Linked questions</strong>: pointing at a tile draws a bracket over the other questions in the same pool.</li>
           </ul>
