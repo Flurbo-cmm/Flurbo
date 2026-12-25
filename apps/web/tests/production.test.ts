@@ -394,6 +394,36 @@ test('each request runs under a route label for the RPC meter, and healthz shows
   }
 });
 
+test('the worker check answers 503 when settlement needs attention and healthz stays up', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'flurbo-worker-health-'));
+  await writeFile(join(directory, 'index.html'), '<html>Flurbo</html>');
+  const t = Math.floor(Date.now() / 1000);
+  let state = 'missing';
+  const hybridSettlement = { status: () => ({ enabled: true, lastFinishedAt: new Date().toISOString(), events: {},
+    captures: { 'flb-3-0': { state, opensAt: t - 3600, closesAt: t + 3600 } } }) };
+  const server = productionServer({ origin: 'https://flurbo.tech', rpcUrl: TESTNET.rpc, previewAccess: null, hybridSettlement } as any, new SessionStore(), directory);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as {port:number}).port;
+  const get = (path: string, method = 'GET') => new Promise<{status:number;body:string}>((resolve, reject) => {
+    const req = httpRequest({ hostname: '127.0.0.1', port, path, method, headers: { Host: 'flurbo.tech' } }, res => {
+      let body = ''; res.on('data', chunk => body += chunk); res.on('end', () => resolve({ status: res.statusCode!, body }));
+    }); req.on('error', reject); req.end();
+  });
+  try {
+    const bad = await get('/healthz/workers');
+    assert.equal(bad.status, 503);
+    assert.match(JSON.parse(bad.body).problems[0], /flb-3-0/);
+    assert.equal((await get('/healthz/workers', 'HEAD')).status, 503);
+    assert.equal((await get('/healthz')).status, 200);
+    state = 'captured';
+    assert.deepEqual(JSON.parse((await get('/healthz/workers')).body), { ok: true, problems: [] });
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('healthz no longer reports conditionals', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'flurbo-conditional-health-'));
   await writeFile(join(directory, 'index.html'), '<html>Flurbo</html>');

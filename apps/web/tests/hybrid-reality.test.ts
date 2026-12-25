@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decodeFunctionData, encodeAbiParameters, getAddress, keccak256, parseAbiParameters } from 'viem';
+import { withLogFallback } from '../server/oracle-integration.mjs';
 import { castVoteCommand, hybridRealityAction, hybridRealityAppealAction, hybridRealityClaimAction, hybridRealityReportAction,
   hybridRealitySnapshot, klerosCourtSnapshot, realityClaimArgs, verifyKlerosProxy } from '../server/hybrid-reality.mjs';
 import { proxyAbi, realityAbi, SEPOLIA_KLEROS, SEPOLIA_KLEROS_LIQUID, SEPOLIA_KLEROS_SUBCOURT3,
@@ -93,6 +94,31 @@ test('bond claim uses the verified answer history and requires an answer by the 
   assert.deepEqual(decoded.args?.[1], [first, `0x${'0'.repeat(64)}`]);
   await assert.rejects(() => hybridRealityClaimAction(source, published,
     '0x3333333333333333333333333333333333333333', state), /did not post/);
+});
+
+test('a claim with one answer by a known wallet needs no log scan', async () => {
+  const answerer = '0x7CaD88C893b9d28178F4Ae5c6F25171823FC9352', invalid = `0x${'f'.repeat(64)}`;
+  const state = { finalized: true, questionId, reality: SEPOLIA_REALITY, bondWei: '100000000000000', bestAnswer: invalid,
+    historyHash: '0x658abfa24f15b479fdffaa2f0edcb35184f588ba29fb47e1e42f47aaf22451a2' };
+  const source = { getTransactionReceipt: async () => { throw Error('scanned'); } };
+  assert.deepEqual(await realityClaimArgs(source, event, state, [answerer]),
+    [questionId, [`0x${'0'.repeat(64)}`], [answerer], [100000000000000n], [invalid]]);
+  await assert.rejects(() => realityClaimArgs(source, event, state, [owner]), /scanned/);
+});
+
+test('log scans fall back to a second endpoint and stop asking one that caps the range', async () => {
+  let primary = 0, fallback = 0;
+  const capped = { getLogs: async () => { primary++; throw Object.assign(Error('no'), { details: 'eth_getLogs is limited to a 5 range' }); }, kind: 'primary' };
+  const source = withLogFallback(capped, { getLogs: async () => { fallback++; return ['log']; } });
+  assert.equal(source.kind, 'primary');
+  assert.deepEqual(await source.getLogs({}), ['log']);
+  assert.deepEqual(await source.getLogs({}), ['log']);
+  assert.deepEqual([primary, fallback], [1, 2]);
+  const flaky = withLogFallback({ getLogs: async () => { primary++; throw Error('down'); } }, { getLogs: async () => ['log'] });
+  await flaky.getLogs({}); await flaky.getLogs({});
+  assert.equal(primary, 3);
+  const working = withLogFallback({ getLogs: async () => ['own'] }, { getLogs: async () => { throw Error('unused'); } });
+  assert.deepEqual(await working.getLogs({}), ['own']);
 });
 
 test('appeal requires a Disputed request', async () => {

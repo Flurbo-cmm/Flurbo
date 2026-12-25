@@ -1,3 +1,4 @@
+import { rpcReason } from './rpc-error.mjs';
 import { createPublicClient, defineChain, encodeFunctionData, formatEther, formatUnits, getAddress, http, keccak256, parseAbi, parseAbiItem, parseEther, parseUnits, toHex } from 'viem';
 import { validateRealityRoute } from './reality-relay.mjs';
 import { pilotIndex } from './pilot-index.mjs';
@@ -191,11 +192,28 @@ function resilientHttp(url, { batch = { batchSize: 4, wait: 15 }, minIntervalMs 
   };
 }
 
+// Free RPC plans cap eth_getLogs at a few blocks, which makes an answer history impossible to scan. Log scans then use
+// a second endpoint. Every history read this way is checked against the hash the Reality contract holds.
+export function withLogFallback(client, fallback, { now = Date.now, skipMs = 3_600_000 } = {}) {
+  let skipUntil = 0;
+  return { ...client, async getLogs(request) {
+    if (now() < skipUntil) return fallback.getLogs(request);
+    try { return await client.getLogs(request); }
+    catch (error) {
+      if (rpcReason(error) === 'RPC_LOG_RANGE') skipUntil = now() + skipMs;
+      return fallback.getLogs(request);
+    }
+  } };
+}
+
 export function oracleClients(sourceRpc, marketRpc) {
   if (!publicUrl(sourceRpc) || !publicUrl(marketRpc)) throw Error('HTTPS oracle RPC URLs required');
+  const sepolia = url => createPublicClient({ chain: SEPOLIA_CHAIN, batch: { multicall: { batchSize: 4096, wait: 15 } },
+    transport: resilientHttp(url, { timeout: 12_000 }) });
+  const publicSepolia = SEPOLIA_CHAIN.rpcUrls.default.http[0];
   return [
-    createPublicClient({ chain: SEPOLIA_CHAIN, batch: { multicall: { batchSize: 4096, wait: 15 } },
-      transport: resilientHttp(sourceRpc, { timeout: 12_000 }) }),
+    new URL(sourceRpc).host === new URL(publicSepolia).host ? sepolia(sourceRpc)
+      : withLogFallback(sepolia(sourceRpc), sepolia(publicSepolia)),
     createPublicClient({ chain: MONAD_CHAIN, batch: { multicall: { batchSize: 4096, wait: 15 } },
       transport: resilientHttp(marketRpc, { timeout: 12_000 }) }),
   ];

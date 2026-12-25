@@ -1,3 +1,4 @@
+import { withReason } from './rpc-error.mjs';
 import { createWalletClient, defineChain, encodeFunctionData, getAddress, http, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { prepareRealityRelay, wideResolverAbi } from './reality-relay.mjs';
@@ -97,7 +98,7 @@ export function oracleRelayWorker({ routes, source, market, command, evidence, r
       }
     } catch (error) {
       lastError = error instanceof Error && /^Oracle relay /.test(error.message)
-        ? error.message : 'Oracle relay cycle failed';
+        ? error.message : withReason('Oracle relay cycle failed', error);
       console.error(lastError);
     } finally {
       running = false; lastFinishedAt = new Date().toISOString();

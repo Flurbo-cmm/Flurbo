@@ -79,3 +79,12 @@ test('rules for other sources are not subject-checked', async () => {
   assert.equal(report.sources[0].subject, undefined);
   assert.equal(urls.length, 1);
 });
+
+test('a capture window under twelve hours is warned about', async () => {
+  const end = usgsRule.timing.scheduledAt + 43200;
+  const wide = { ...usgsRule, timing: { ...usgsRule.timing, publicationCutoff: end, correctionCutoff: end, observationEndsAt: end } };
+  const body = { features: [] };
+  const warned = (report: any) => /shorter than 12 hours/.test(report.window.warning || '');
+  assert.equal(warned((await check(usgsRule, body)).report), true);
+  assert.equal(warned((await check(wide, body)).report), false);
+});

@@ -23,6 +23,7 @@ import { starterConfig, starterFunds } from './starter-funds.mjs';
 import { fundingAlerts } from './funding-alerts.mjs';
 import { clientAddressReader } from './client-address.mjs';
 import { publicStatus } from './redact.mjs';
+import { workerHealth } from './worker-health.mjs';
 import { oracleCatalog, oracleClients, oracleEvidence, oracleService } from './oracle-integration.mjs';
 import { oracleRelayWorker } from './oracle-relay-worker.mjs';
 import { oracleAnswerWorker } from './oracle-answer-worker.mjs';
@@ -61,6 +62,7 @@ export function productionServer(config, store, staticRoot = dist) {
   // The first requests after a start log how the hosting proxy forwards addresses (counts only, never addresses),
   // which shows whether FLURBO_CLIENT_IP_HEADER needs to change.
   let forwardingLogs = 0;
+  const startedAt = Math.floor(Date.now() / 1000);
   const api = localApi({ publicOrigin: config.origin, rpcUrl: config.rpcUrl, store, sharedLimits: config.sharedLimits !== false, getLearningReport: () => config.learningReport,
     envioUrl: config.envioGraphqlUrl || null, clientAddress,
     applications:config.applications, previewAccess:config.previewAccess===undefined?previewAccess():config.previewAccess, testingOperatorAccount:config.testingOperatorAccount, testFaucet:config.testFaucet, learningPool: config.learningPool, learningOperatorAccount: config.learningOperatorAccount,
@@ -72,6 +74,12 @@ export function productionServer(config, store, staticRoot = dist) {
     // Liveness only. This deliberately does not claim contracts or RPC are ready.
     if (req.url === '/healthz' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(publicStatus({ service: 'flurbo', chain_state: 'not_checked', learning_comparison: config.learningReport ? 'ready' : config.learningStatus || 'unavailable', learning_pool: config.learningPool ? 'configured' : 'unavailable', learning_model: config.learningModelStatus || 'unavailable', scheduler: config.scheduler ? config.scheduler.status() : 'disabled', settlement_bot: config.scheduler ? config.scheduler.status() : 'disabled', agent_pools: config.agentPools ? { configured: config.agentPools.services.size, pending: config.agentPools.pending() } : null, oracle_answerer: config.oracleAnswerer ? config.oracleAnswerer.status() : 'disabled', oracle_relay: config.oracleRelay ? config.oracleRelay.status() : 'disabled', hybrid_settlement: config.hybridSettlement ? config.hybridSettlement.status() : 'disabled', hybrid_arbitration: config.hybridArbitration ? config.hybridArbitration.status() : 'disabled', hybrid_court: config.hybridCourt ? config.hybridCourt.status() : 'disabled', hybrid_alerts: config.hybridAlerts ? config.hybridAlerts.status() : 'disabled', proof_captures: config.proofCaptures ? `enabled (${config.proofCaptures.size} rules)` : 'disabled',
       ...(config.rpcMeter ? { rpc_usage: config.rpcMeter.snapshot() } : {}) }))); return; }
+    if (req.url === '/healthz/workers' && ['GET', 'HEAD'].includes(req.method)) {
+      const health = workerHealth({ hybrid_settlement: config.hybridSettlement?.status(), hybrid_court: config.hybridCourt?.status(),
+        hybrid_alerts: config.hybridAlerts?.status() }, { startedAt });
+      res.writeHead(health.ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : JSON.stringify(health)); return;
+    }
     if (legacyHosts.has(req.headers.host)) {
       if (!req.url || req.url.length > 4096) { res.writeHead(414); res.end(); return; }
       const path = req.url.split('?')[0], read = ['GET', 'HEAD'].includes(req.method);
@@ -249,7 +257,7 @@ async function main() {
   // FLURBO_MONAD_RPC_UNITS_PER_SECOND changes the pace; 0 turns it off.
   const monadPace = Number(process.env.FLURBO_MONAD_RPC_UNITS_PER_SECOND ?? 250);
   const meter = config.rpcMeter = rpcMeter({ chains: { 'monad-public': 'https://testnet-rpc.monad.xyz', monad: config.rpcUrl,
-    sepolia: process.env.FLURBO_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com' },
+    'sepolia-public': 'https://ethereum-sepolia-rpc.publicnode.com', sepolia: process.env.FLURBO_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com' },
     pace: monadPace > 0 ? { monad: { unitsPerSecond: monadPace, burst: monadPace } } : {} });
   globalThis.fetch = meter.wrapFetch(globalThis.fetch.bind(globalThis));
   setInterval(() => console.log(meter.line()), 3_600_000).unref();

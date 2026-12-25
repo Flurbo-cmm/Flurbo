@@ -73,6 +73,17 @@ The original operator monitor (`FLURBO_MONITOR_*`) only watches the activity poo
 
 Member notices (traders) are separate. A stage that nobody could receive, because no wallet was linked or no verified email existed, is now checked again after one hour instead of being closed for good. When stages were due but nobody was emailed, the `scheduler.notices` text in `/healthz` (repeated under the legacy `settlement_bot` key) adds the counts, for example `sent 0 (stages 1, wallets 1, unlinked 1, no verified email 0)`. `unlinked` means a trading wallet is not linked to a Flurbo account. `no verified email` means the account has no verified email in the company applications data.
 
+### Outages and capture windows
+
+Pool flb-3 settled Void on all eight questions on 14 December 2026 because no source reading was attempted during its six-hour capture window. The worker now protects a window in these ways:
+
+- Sources are read without any chain read, so an RPC outage does not stop a capture. If Redis is down, the reading is held in memory with its original time and stored when Redis answers. A restart during a Redis outage still loses a held reading.
+- `/healthz` lists `hybrid_settlement.captures.<pool id>-<event>` as `captured`, `held` or `missing` for every window the process has seen. An `ACTION` email goes out once per question after 30 minutes without a stored reading.
+- `/healthz/workers` answers 503 when a worker has not finished a cycle in 15 minutes, a settlement error has lasted 30 minutes, or a reading has been missing for 30 minutes. Point an outside uptime monitor at it. The operator emails run inside the web service and cannot report a stopped host. Keep Render's own health check on `/healthz`, because a 503 there would restart the service.
+- Use a capture window of at least 12 hours for new questions. `check-settlement-rule.mjs` prints `window.warning` for a shorter one.
+
+Failed court keeper steps wait longer after each failure: up to five minutes for a live question and up to an hour for a bond claim. Error texts end with a fixed reason such as `RPC_RATE_LIMIT`, `RPC_LOG_RANGE` or `RPC_TIMEOUT`. When the configured Sepolia endpoint refuses a log scan, the server reads those logs from the public Sepolia endpoint.
+
 ### Wallets and funding
 
 | Wallet | Chain | Role | Funding |

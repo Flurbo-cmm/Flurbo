@@ -3,7 +3,7 @@ import { castVoteCommand, hybridRealitySnapshot } from './hybrid-reality.mjs';
 import { readHybridSnapshot } from './hybrid-settlement-worker.mjs';
 
 const PREFIX = 'flurbo:hybrid-alert:v1:';
-const TTL = 90 * 86_400, ERROR_WINDOW = 6 * 3600, DAY = 86_400;
+const TTL = 90 * 86_400, ERROR_WINDOW = 6 * 3600, CAPTURE_GRACE = 1800, DAY = 86_400;
 const LOW = { answerer: 2n * 10n ** 15n, keeper: 3n * 10n ** 16n, relay: 3n * 10n ** 17n, proposer: 10n ** 17n };
 const CHAIN = { answerer: 'Sepolia', keeper: 'Sepolia', relay: 'Monad', proposer: 'Monad' };
 const UNIT = { Sepolia: 'Sepolia ETH', Monad: 'MON' };
@@ -106,6 +106,14 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
   let timer = null, running = false, cycles = 0, lastResult = null, lastError = null, lastFinishedAt = null, sentTotal = 0;
   const waiting = new Map();
   const sentKey = id => `${PREFIX}sent:${id}`;
+  // Remembers this process's emails, so an outage of the shared store neither silences nor repeats an alert.
+  const sentHere = new Set();
+  let storageDown = false;
+  async function isUnsent(alert) {
+    if (sentHere.has(alert.id)) return false;
+    try { return await command('GET', sentKey(alert.id)) === null; }
+    catch { storageDown = true; return alert.operational; }
+  }
   // A delivered pool cannot raise a new alert once its own are recorded, and none can fire before a question opens.
   const finished = new Set();
   const opensAt = record => Math.min(...record.prepared.draft.events.map(event => event.observationEndsAt)) - 300;
@@ -119,23 +127,27 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
       alerts.push({ id: `error:${name}:${digest}:${Math.floor(t / ERROR_WINDOW)}`, subject: `Worker error: ${name}`,
         text: `${name} reported an error:\n${message}\nCheck ${origin}/healthz.`, action: true });
     }
-    const wallets = await balances();
+    for (const [id, { state, opensAt, closesAt }] of Object.entries(workers()?.hybrid_settlement?.captures ?? {})) {
+      if (state === 'captured' || t < opensAt + CAPTURE_GRACE || t > closesAt) continue;
+      alerts.push({ id: `capture:${id}:${opensAt}`, subject: `No source reading for ${id}`,
+        text: `${id} has no stored source reading (${state}). Its window opened at ${utc(opensAt)} and closes at ${utc(closesAt)}. Without a stored reading by then the question settles Void.`, action: true });
+    }
+    const wallets = await balances().catch(() => ({}));
     for (const [name, wallet] of Object.entries(wallets || {})) {
       if (!wallet || typeof wallet.wei !== 'bigint' || !LOW[name] || wallet.wei >= LOW[name]) continue;
       alerts.push({ id: `lowbalance:${name}:${Math.floor(t / DAY)}`, subject: `Low ${CHAIN[name]} balance: ${name}`,
         text: balanceText(name, wallet.address, wallet.wei), action: true });
     }
-    return alerts;
+    return alerts.map(alert => ({ ...alert, operational: true }));
   }
 
   async function tick() {
     if (running) return 'running';
-    running = true; cycles++;
+    running = true; cycles++; storageDown = false;
     try {
       const t = now(), fresh = [], delivered = [];
-      let baselined = 0;
-      for (const record of pools) {
-        if (finished.has(record.id) || t < opensAt(record)) continue;
+      let baselined = 0, readFailed = false;
+      const readAlerts = async record => {
         const state = await readPool(record);
         waiting.set(record.id, humanQuestionsWaiting(record, state));
         const alerts = hybridAlertsFor(record, state, origin);
@@ -145,17 +157,23 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
           await command('SET', baseline, String(t), 'NX');
           baselined++;
           if (state.delivered) finished.add(record.id);
-          continue;
+          return;
         }
         fresh.push(...alerts);
         if (state.delivered) delivered.push(record.id);
+      };
+      for (const record of pools) {
+        if (finished.has(record.id) || t < opensAt(record)) continue;
+        try { await readAlerts(record); } catch { readFailed = true; }
       }
+      const readError = readFailed ? 'Hybrid alert read failed' : null;
       fresh.push(...await operational(t));
       const unsent = [];
-      for (const alert of fresh) if (await command('GET', sentKey(alert.id)) === null) unsent.push(alert);
+      for (const alert of fresh) if (await isUnsent(alert)) unsent.push(alert);
+      if (storageDown) delivered.length = 0;
       if (!unsent.length) {
         for (const id of delivered) finished.add(id);
-        lastError = null;
+        lastError = readError;
         return lastResult = baselined ? `baseline ${baselined} pool${baselined === 1 ? '' : 's'}` : 'idle';
       }
       const action = unsent.some(alert => alert.action);
@@ -164,9 +182,12 @@ export function hybridOperatorAlerts({ pools, readPool, command, deliver, from, 
       const key = 'flurbo-hybrid-alert-' + createHash('sha256').update(unsent.map(a => a.id).sort().join('|')).digest('hex').slice(0, 40);
       try { await deliver({ key, body: { from, to, subject, text } }); }
       catch { lastError = 'Hybrid alert email not acknowledged; retained'; return lastResult = 'send failed; retained'; }
-      for (const alert of unsent) await command('SET', sentKey(alert.id), String(t), 'NX', 'EX', TTL);
+      for (const alert of unsent) {
+        sentHere.add(alert.id);
+        await command('SET', sentKey(alert.id), String(t), 'NX', 'EX', TTL).catch(() => {});
+      }
       for (const id of delivered) finished.add(id);
-      sentTotal++; lastError = null;
+      sentTotal++; lastError = readError;
       return lastResult = 'sent 1';
     } catch {
       lastError = 'Hybrid alert read failed';
