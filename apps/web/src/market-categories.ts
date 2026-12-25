@@ -1,7 +1,7 @@
 export type CategorySlug='all'|'watchlist'|'crypto'|'economics'|'politics'|'sports'|'tech'|'culture'|'science'|'practice'|'other';
 export type BoardStatus='open'|'closed'|'settled'|'all';
-export type BoardSort='closing'|'name';
-export type BoardQuery={category:CategorySlug;status:BoardStatus;q:string;sort:BoardSort;page:number};
+export type BoardSort='closing'|'oldest'|'name';
+export type BoardQuery={category:CategorySlug;status:BoardStatus;q:string;sort:BoardSort;page:number;pool?:string};
 
 export const CATEGORY_ORDER:readonly CategorySlug[]=['all','watchlist','crypto','economics','politics','sports','tech','culture','science','practice','other'];
 export const CATEGORY_LABEL:Record<CategorySlug,string>={all:'All',watchlist:'Watchlist',crypto:'Crypto',economics:'Economics',politics:'Politics',sports:'Sports',tech:'Tech',culture:'Culture',science:'Science',practice:'Practice',other:'Other'};
@@ -37,24 +37,26 @@ export function visibleCategories(rows:{category:CategorySlug}[],watchlistCount:
 
 const DEFAULTS:BoardQuery={category:'all',status:'open',q:'',sort:'closing',page:1};
 const STATUSES:readonly BoardStatus[]=['open','closed','settled','all'];
-const SORTS:readonly BoardSort[]=['closing','name'];
+const SORTS:readonly BoardSort[]=['closing','oldest','name'];
 
 export function readBoardQuery(search:string):BoardQuery{
   const params=new URLSearchParams(search);
   const pick=<T extends string>(name:string,allowed:readonly T[],fallback:T)=>{const value=params.get(name) as T|null;return value&&allowed.includes(value)?value:fallback;};
-  const page=Number(params.get('page'));
+  const page=Number(params.get('page')),pool=params.get('pool')?.toLowerCase()??'';
   return {
     category:pick('category',CATEGORY_ORDER,DEFAULTS.category),
     status:pick('status',STATUSES,DEFAULTS.status),
     q:(params.get('q')??'').slice(0,120),
     sort:pick('sort',SORTS,DEFAULTS.sort),
     page:Number.isSafeInteger(page)&&page>=1?page:DEFAULTS.page,
+    ...(/^0x[0-9a-f]{40}$/.test(pool)?{pool}:{}),
   };
 }
 
 export function writeBoardQuery(query:BoardQuery):string{
   const params=new URLSearchParams();
   for(const key of ['category','status','q','sort','page'] as const)if(query[key]!==DEFAULTS[key])params.set(key,String(query[key]));
+  if(query.pool)params.set('pool',query.pool);
   const text=params.toString();
   return text?'?'+text:'';
 }

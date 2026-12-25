@@ -8,7 +8,7 @@ import CategoryNav from './CategoryNav';
 import LinkedRail from './LinkedRail';
 import Pager from '../ui/Pager';
 import { boardCapacity, paginate } from '../../board-layout';
-import { filterBoardRows, groupRows, type BoardRow } from '../../market-board-rows';
+import { filterBoardRows, groupRows, poolOptions, type BoardRow } from '../../market-board-rows';
 import { visibleCategories, writeBoardQuery, type BoardQuery, type BoardSort, type BoardStatus, type CategorySlug } from '../../market-categories';
 import { shortcutFor } from '../../shortcuts';
 import { compactRelative } from '../../format';
@@ -17,6 +17,7 @@ const SLIDE = { type: 'spring', stiffness: 560, damping: 42, mass: 0.6 } as cons
 const FOOT_H = 64, FOOT_H_COMPACT = 56, GRID_PAD = 12, GRID_PAD_COMPACT = 4, BOTTOM_PAD = 8;
 const STATUSES: [BoardStatus, string][] = [['open', 'Open'], ['closed', 'Closed'], ['settled', 'Settled'], ['all', 'All']];
 const SORTS: [BoardSort, string][] = [['closing', 'Closing soon'], ['name', 'A to Z']];
+const PAST_SORTS: [BoardSort, string][] = [['closing', 'Latest'], ['oldest', 'Oldest'], ['name', 'A to Z']];
 const VIEWS: ['questions' | 'pools', string][] = [['questions', 'Questions'], ['pools', 'Pools']];
 const VIEW_KEY = 'flurbo.board.view';
 const readView = (): 'questions' | 'pools' => { try { return sessionStorage.getItem(VIEW_KEY) === 'pools' ? 'pools' : 'questions'; } catch { return 'questions'; } };
@@ -68,14 +69,22 @@ export default function MarketBoard({ rows, query, onQuery, now, watchlist, onWa
   const categories = useMemo(() => visibleCategories(rows, watchCount), [rows, watchCount]);
   const category: CategorySlug = categories.some((c) => c.slug === query.category) ? query.category : 'all';
   const filtered = useMemo(() => {
-    const list = filterBoardRows(rows, { ...query, category }, watchlist ?? new Set());
-    if (!stableOrder) return list;
-    const rank = new Map(stableOrder.map((key, i) => [key, i]));
-    return [...list].sort((a, b) => (rank.get(a.key) ?? Infinity) - (rank.get(b.key) ?? Infinity));
+    // The saved order only breaks ties, so questions that close together keep their places while prices arrive.
+    const rank = new Map((stableOrder ?? []).map((key, i) => [key, i])), place = (row: BoardRow) => rank.get(row.key) ?? rank.size;
+    const list = stableOrder ? [...rows].sort((a, b) => place(a) - place(b)) : rows;
+    return filterBoardRows(list, { ...query, category }, watchlist ?? new Set());
   }, [rows, query, category, watchlist, stableOrder]);
-  const pools = useMemo(() => groupRows(filtered), [filtered]);
+  const past = category !== 'watchlist' && (query.status === 'closed' || query.status === 'settled');
+  const sorts = past ? PAST_SORTS : SORTS, sort = sorts.some(([value]) => value === query.sort) ? query.sort : 'closing';
+  const nextSort = sorts[(sorts.findIndex(([value]) => value === sort) + 1) % sorts.length][0];
+  const poolChoices = useMemo(() => {
+    const options = poolOptions(rows, { ...query, category }, watchlist ?? new Set());
+    if (!query.pool || options.some((option) => option.pool === query.pool)) return options;
+    return [...options, { pool: query.pool, label: rows.find((row) => row.groupKey.endsWith(query.pool!))?.groupLabel ?? 'Selected pool', count: 0 }];
+  }, [rows, query, category, watchlist]);
+  const pools = useMemo(() => groupRows(filtered, sort), [filtered, sort]);
   const paged = capacity.fits ? paginate(filtered, capacity.perPage, query.page) : { items: filtered, page: 1, pageCount: 1 };
-  const pageKey = `${category}|${query.status}|${query.sort}|${query.q}|${paged.page}|${capacity.columns}x${capacity.rows}`;
+  const pageKey = `${category}|${query.status}|${sort}|${query.pool ?? ''}|${query.q}|${paged.page}|${capacity.columns}x${capacity.rows}`;
 
   const setPage = useCallback((page: number) => { setDirection(page >= paged.page ? 1 : -1); onQuery({ page }); }, [onQuery, paged.page]);
 
@@ -101,30 +110,34 @@ export default function MarketBoard({ rows, query, onQuery, now, watchlist, onWa
     return () => document.removeEventListener('keydown', onKey);
   }, [paged, setPage, navigate, onWatch, watchlist]);
 
-  const hrefFor = (slug: CategorySlug) => '/markets' + writeBoardQuery({ ...query, category: slug, page: 1 });
+  const hrefFor = (slug: CategorySlug) => '/markets' + writeBoardQuery({ ...query, category: slug, page: 1, pool: undefined });
   const first = filtered.length ? (paged.page - 1) * capacity.perPage + 1 : 0, last = capacity.fits ? Math.min(filtered.length, paged.page * capacity.perPage) : filtered.length;
   const grid = capacity.fits ? { gridTemplateColumns: `repeat(${capacity.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${capacity.rows}, minmax(0, 1fr))` } : undefined;
-  const emptyTitle = loading ? 'Loading questions...' : unavailable ? 'Markets are temporarily unavailable' : query.q ? 'No matching questions' : category === 'watchlist' ? 'Your watchlist is empty' : query.status === 'open' ? 'No open markets right now' : 'No markets to show';
-  const emptyText = loading ? 'Questions appear as their prices are checked.' : query.q ? 'Try a different search or show all markets.' : category === 'watchlist' ? 'Use the star on any market to keep it here.' : query.status === 'open' ? 'You can view closed markets and follow existing positions in Portfolio. New opening dates have not been announced.' : 'Try another status or search. New questions will appear here when they are published.';
+  const emptyTitle = loading ? 'Loading questions...' : unavailable ? 'Markets are temporarily unavailable' : query.q || query.pool ? 'No matching questions' : category === 'watchlist' ? 'Your watchlist is empty' : query.status === 'open' ? 'No open markets right now' : 'No markets to show';
+  const emptyText = loading ? 'Questions appear as their prices are checked.' : query.q || query.pool ? 'Try a different search or pool, or show all markets.' : category === 'watchlist' ? 'Use the star on any market to keep it here.' : query.status === 'open' ? 'You can view closed markets and follow existing positions in Portfolio. New opening dates have not been announced.' : 'Try another status or search. New questions will appear here when they are published.';
 
   return (
     <main id="main" tabIndex={-1} className={`board-page${capacity.fits ? '' : ' board-list'}${capacity.compact ? ' board-compact' : ''}`}>
       <h1 className="sr-only">Markets</h1>
       <div className="board-subnav" ref={(el) => { chromeRefs.current[0] = el; }}>
-        <CategoryNav categories={categories} active={category} hrefFor={hrefFor} onSelect={(slug) => onQuery({ category: slug })} />
+        <CategoryNav categories={categories} active={category} hrefFor={hrefFor} onSelect={(slug) => onQuery({ category: slug, pool: undefined })} />
         <button type="button" className="board-shortcuts" onClick={() => window.dispatchEvent(new Event('flurbo:shortcuts'))}><kbd>?</kbd><span>Shortcuts</span></button>
       </div>
       <div className="board-toolbar" role="search" ref={(el) => { chromeRefs.current[1] = el; }}>
         <label className="board-search"><Search aria-hidden="true" strokeWidth={1.75} /><span className="sr-only">Search markets</span>
           <input ref={search} placeholder="Find a market" value={query.q} autoComplete="off" spellCheck={false} onChange={(event) => onQuery({ q: event.target.value })} /><kbd aria-hidden="true">/</kbd></label>
-        <PressedGroup label="Market status" options={STATUSES} value={query.status} onChange={(status) => onQuery({ status })} disabled={category === 'watchlist'} className="board-status" />
+        <PressedGroup label="Market status" options={STATUSES} value={query.status} onChange={(status) => onQuery({ status, pool: undefined, sort: query.sort === 'oldest' ? 'closing' : query.sort })} disabled={category === 'watchlist'} className="board-status" />
         <PressedGroup label="Board view" options={VIEWS} value={view} onChange={setView} className="board-view" />
-        <PressedGroup label="Sort" options={SORTS} value={query.sort} onChange={(sort) => onQuery({ sort })} className="board-sort" />
-        <button type="button" className="btn btn-secondary btn-icon board-sort-toggle" aria-label={`Sort: ${query.sort === 'name' ? 'A to Z' : 'Closing soon'}`} onClick={() => onQuery({ sort: query.sort === 'name' ? 'closing' : 'name' })}><ArrowDownUp aria-hidden="true" strokeWidth={1.75} /></button>
+        <PressedGroup label="Sort" options={sorts} value={sort} onChange={(sort) => onQuery({ sort })} className="board-sort" />
+        <button type="button" className="btn btn-secondary btn-icon board-sort-toggle" aria-label={`Sort: ${sorts.find(([value]) => value === sort)![1]}`} onClick={() => onQuery({ sort: nextSort })}><ArrowDownUp aria-hidden="true" strokeWidth={1.75} /></button>
         <span className="board-fresh">{loading ? <span role="status">{pendingPools > 0 ? `Loading ${pendingPools} more ${pendingPools === 1 ? 'collection' : 'collections'}` : 'Updating prices'}</span> : updatedAt ? <>Updated {compactRelative(Math.min(updatedAt / 1000, now), now)}</> : null}</span>
         <button type="button" className="btn btn-secondary board-refresh" disabled={loading} onClick={onRefresh}><RefreshCw aria-hidden="true" strokeWidth={1.75} /><span className="board-refresh-label">{loading ? 'Updating prices...' : 'Refresh prices'}</span></button>
         <details className="board-legend-more"><summary aria-label="About prices"><Info aria-hidden="true" strokeWidth={1.75} /></summary><p>{LEGEND}</p></details>
       </div>
+      {query.status !== 'open' && category !== 'watchlist' && (poolChoices.length > 1 || query.pool) && <div className="board-pools" role="group" aria-label="Pool" ref={(el) => { chromeRefs.current[4] = el; }}>
+        <button type="button" aria-pressed={!query.pool} onClick={() => onQuery({ pool: undefined })}>All pools</button>
+        {poolChoices.map((option) => <button key={option.pool} type="button" aria-pressed={option.pool === query.pool} title={option.label} onClick={() => onQuery({ pool: option.pool })}><span>{option.label}</span> <span className="num">{option.count}</span></button>)}
+      </div>}
       <div className="board-legend" ref={(el) => { chromeRefs.current[2] = el; }}>
         <p>{LEGEND}</p>
       </div>
@@ -140,7 +153,7 @@ export default function MarketBoard({ rows, query, onQuery, now, watchlist, onWa
           : loading && !rows.length
             ? <div className="board-grid" style={grid} aria-hidden="true">{Array.from({ length: Math.min(capacity.perPage || 8, 16) }, (_, i) => <div className="market-card market-card-skeleton" key={i}><span className="skeleton skeleton-line" style={{ width: '40%' }} /><span className="skeleton skeleton-line" style={{ width: `${82 - (i % 3) * 12}%` }} /><span className="skeleton" style={{ height: 34 }} /></div>)}</div>
             : <div className="state-block board-empty"><Inbox aria-hidden="true" strokeWidth={1.75} /><h2>{emptyTitle}</h2><p>{emptyText}</p>
-                {!loading && <button type="button" className="btn btn-secondary" onClick={() => onQuery({ q: '', status: 'all', category: 'all' })}>Show all markets</button>}</div>}
+                {!loading && <button type="button" className="btn btn-secondary" onClick={() => onQuery({ q: '', status: 'all', category: 'all', pool: undefined })}>Show all markets</button>}</div>}
         {!capacity.compact && <LinkedRail host={region} group={group} version={pageKey} />}
       </section>
       {capacity.fits && <div className="board-foot">
